@@ -51,6 +51,7 @@ export class Session {
       activity: context.activity, source, status: 'ready', version: 1, plan: validatePlan(plan, context.activity),
       index: 0, events: [], post: null, helpfulness: null, followup: null, elapsed: 0};
     this.commands = new Set();
+    this.event('plan_created', {plan: structuredClone(this.record.plan), source});
   }
   event(type, data = {}) { this.record.events.push({at: new Date().toISOString(), type, ...data}); }
   start() { if (this.record.status !== 'ready') throw Error('活动已开始或结束'); this.record.status = 'running'; this.event('started'); }

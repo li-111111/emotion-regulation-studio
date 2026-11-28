@@ -1,7 +1,7 @@
 import {ACTIVITIES, MEDIA, Session, localPlan} from './core.js';
 import {AudioPlayer} from './audio.js';
 const $=id=>document.getElementById(id), api=window.desktop;
-let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0;
+let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
 const player=new AudioPlayer(text=>{$('audio-status').textContent=text;});
 speechSynthesis.getVoices();
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
@@ -65,7 +65,9 @@ async function plan(c,feedback='',currentPlan=null){
 on('plan','click',async()=>{
   const c=context(), seq=++request; busy=true;notice('');$('plan').disabled=true;$('cancel-plan').hidden=false;
   try{const result=await plan(c);if(seq!==request)return;
-    session=new Session(c,result.plan,result.source);$('setup').hidden=true;$('session').hidden=false;$('assessment').hidden=true;
+    session=new Session(c,result.plan,result.source);
+    if(previousActivity){session.record.previousId=previousActivity.id;session.record.rootId=previousActivity.rootId;previousActivity=null;}
+    $('setup').hidden=true;$('session').hidden=false;$('assessment').hidden=true;
     $('media').value=session.record.plan.mediaId; renderSession();await save();
   }catch(e){if(seq===request)throw e;}finally{if(seq===request){busy=false;$('plan').disabled=false;$('cancel-plan').hidden=true;}}
 });
@@ -109,7 +111,7 @@ async function adjust(feedback){
 on('adjust','click',()=>adjust($('feedback').value));
 document.querySelectorAll('[data-feedback]').forEach(b=>b.onclick=safe(()=>adjust(b.dataset.feedback)));
 on('save-step','click',async()=>{const text=$('edit-step').value.trim();if(!text)throw Error('请先填写步骤');invalidate();const s=session.record.plan.steps[session.record.index];s.text=text;session.record.version++;session.event('step_edited_by_user',{index:session.record.index,text});renderSession();await save();});
-on('switch','click',async()=>{await end('cancelled','switch');notice('已停止并记录上一项活动。可以填写本次反馈，再选择另一种活动。');});
+on('switch','click',async()=>{previousActivity={id:session.record.id,rootId:session.record.rootId || session.record.id};await end('cancelled','switch');notice('已停止并记录上一项活动。可以填写本次反馈，再选择另一种活动；两条记录将建立关联。');});
 async function playMedia(){if(session?.record.status!=='running')return;const mediaId=$('media').value;await player.play(mediaId);session.record.plan.mediaId=mediaId;session.event('media_played',{mediaId});await save();}
 on('play-media','click',playMedia);on('stop-media','click',async()=>{player.stop();session.event('media_stopped');await save();});
 on('volume','input',()=>player.setVolume(Number($('volume').value)/100));
