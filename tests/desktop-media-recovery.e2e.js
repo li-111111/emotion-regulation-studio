@@ -25,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');
   if(req.url==='/speech'){res.end(JSON.stringify({mime:'audio/wav',audio:wave.toString('base64')}));return;}
   const plan=localPlan(body.context,body.feedback);
-  if(body.context.activity==='break')plan.mediaId='brown';
+  if(body.context.activity==='break')plan.mediaId='carefree';
   res.end(JSON.stringify({plan,source:'cloud'}));
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -77,6 +77,15 @@ try {
   await control('use-local').click();await expect(control('start')).toBeVisible();
   await expect.poll(async()=> (await state()).records[0]?.source).toBe('local');
   await expect(control('media')).toHaveValue('piano');
+  assert.deepEqual(await control('media').locator('option').evaluateAll(items=>items.map(o=>o.value)),
+    ['piano','guitar','carefree','bossa','dream','quiet']);
+  for (const id of ['carefree','bossa','dream']) {
+    await control('media').selectOption(id);
+    await control('preview-media').click();
+    await expect(control('audio-status')).toContainText('正在试听');
+    await control('stop-preview').click();
+    await expect(control('audio-status')).toContainText('试听已停止');
+  }
   await control('media').selectOption('guitar');await control('preview-media').click();
   await expect(control('audio-status')).toContainText('正在试听');
   await expect(control('audio-status')).toHaveText('试听结束，活动尚未开始',{timeout:8500});

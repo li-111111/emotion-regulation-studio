@@ -23,13 +23,18 @@ test('本地休息预选钢琴，减少打扰预选静音，修订保留用户�
   const rest = {...context, activity:'break', goalId:'recover'};
   const plan = localPlan(rest);
   assert.equal(plan.mediaId, 'piano');
-  for (const mediaId of ['guitar', 'quiet', 'waves']) {
+  for (const mediaId of ['guitar', 'quiet', 'dream']) {
     assert.equal(localPlan(rest, '请少说一点', {...plan, mediaId}).mediaId, mediaId);
   }
   assert.equal(localPlan({...rest, goalId:'reduce_sound'}).mediaId, 'quiet');
+  for (const retired of ['brown','pink','waves']) {
+    const oldPlan = {...plan, mediaId:retired};
+    assert.equal(validatePlan(oldPlan,'break').mediaId,'quiet');
+    assert.equal(localPlan(rest,'请少说一点',oldPlan).mediaId,'quiet');
+  }
 });
 
-test('明确只想安静时使用一张纯休息卡，普通环境声选择仍可继续', () => {
+test('明确只想安静时使用一张纯休息卡，普通音乐选择仍可继续', () => {
   const rest = {...context, activity:'break', situation:'写代码累了', preference:'可以试试低沉的背景声'};
   assert.equal(quietRestPlan(rest), null);
   const quiet = quietRestPlan(rest, '背景声让我更烦，请把声音关掉。我只想安静休息，不想改做别的练习。');
@@ -41,7 +46,7 @@ test('明确只想安静时使用一张纯休息卡，普通环境声选择仍�
   }
   assert.equal(quietRestPlan({...rest, situation:'我不想安静休息', preference:''}), null);
   assert.equal(quietRestPlan({...rest, situation:'朋友说：“只想安静休息”', preference:''}), null);
-  assert.equal(quietRestPlan({...rest, preference:'只要安静休息'}, '改播低频声'), null);
+  assert.equal(quietRestPlan({...rest, preference:'只要安静休息'}, '改播爵士音乐'), null);
   assert.equal(quietRestPlan(context, '我只想安静休息'), null);
 });
 

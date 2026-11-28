@@ -61,10 +61,10 @@ try{
   await page.getByText('稍后自评：2 / 10 · 已更新原活动').waitFor();
   await expect(page.locator('#history-list')).toContainText('稍后目标反馈 · 还没开始');
   await page.screenshot({path:path.join(dir,'goal-results.png'),fullPage:true});
-  // 本地音频真正启动，再停止；这里检查 AudioContext 与可见执行状态。
+  // 本地音频真正启动，再停止；这里检查录音播放与可见执行状态。
   await page.locator('[data-view="home"]').click();await page.locator('[data-activity="break"]').click();
   await page.locator('#situation').fill('想安静休息');await page.locator('#pre').selectOption('5');await page.locator('#plan').click();await page.locator('#start').click();
-  await page.locator('#media').selectOption('brown');await page.locator('#play-media').click();await page.getByText('环境声正在播放',{exact:true}).waitFor();
+  await page.locator('#media').selectOption('carefree');await page.locator('#play-media').click();await page.getByText('正在播放纯音乐',{exact:true}).waitFor();
   await page.locator('#stop').click();assert.equal(await page.locator('#session').isVisible(),false);await page.locator('#skip-assessment').click();
   // 通过真实本地HTTP模拟供应商，验证云端计划及停止与迟到响应竞态。
   let delay=false, planRequests=0;
@@ -95,14 +95,14 @@ try{
   await page.locator('#plan').click();await page.locator('#start').click();
   await expect(page.locator('#step-label')).toHaveText('第 1 / 1 步');
   await expect(page.locator('#audio-status')).toHaveText('安静休息中');
-  await page.locator('#media').selectOption('brown');await page.locator('#play-media').click();
-  await expect(page.locator('#audio-status')).toHaveText('环境声正在播放');
+  await page.locator('#media').selectOption('carefree');await page.locator('#play-media').click();
+  await expect(page.locator('#audio-status')).toHaveText('正在播放纯音乐');
   await page.locator('#feedback').fill('请把声音关掉，我只想安静休息');await page.locator('#adjust').click();
   await expect(page.locator('#audio-status')).toHaveText('安静休息中');
   await expect(page.locator('#feedback-box')).toBeVisible();
   assert.equal(planRequests,2,'安静休息和关声音指令不得发往网关');
   delay = true;
-  await page.locator('#feedback').fill('改播低频声');await page.locator('#adjust').click();
+  await page.locator('#feedback').fill('改播爵士音乐');await page.locator('#adjust').click();
   await expect.poll(()=>planRequests).toBe(3);
   await page.locator('#stop-media').click();
   await expect(page.locator('#notice')).toHaveText('已关声，休息计时继续。');
@@ -110,10 +110,10 @@ try{
   await expect(page.locator('#audio-status')).toHaveText('声音已停止');
   await expect(page.locator('#feedback-box')).toBeVisible();
   await expect(page.locator('#media')).toHaveValue('quiet');
-  await page.locator('#media').selectOption('brown');await page.locator('#play-media').click();
-  await expect(page.locator('#audio-status')).toHaveText('环境声正在播放');
+  await page.locator('#media').selectOption('carefree');await page.locator('#play-media').click();
+  await expect(page.locator('#audio-status')).toHaveText('正在播放纯音乐');
   delay = true;
-  await page.locator('#feedback').fill('改播低频声');await page.locator('#adjust').click();
+  await page.locator('#feedback').fill('改播爵士音乐');await page.locator('#adjust').click();
   await expect.poll(()=>planRequests).toBe(4);
   await page.locator('#switch').click();await expect(page.locator('#assessment')).toBeVisible({timeout:1000});
   await expect(page.locator('#audio-status')).toHaveText('声音已停止');

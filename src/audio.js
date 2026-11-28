@@ -1,14 +1,11 @@
 import {guidance} from './guidance.js';
+import {MEDIA} from './core.js';
 
 const PREVIEW_SECONDS = 5;
-const tracks = {piano:'meditation-impromptu-02', guitar:'windswept'};
 
 export class AudioPlayer {
   constructor(status) {
     this.status = status;
-    this.context = null;
-    this.source = null;
-    this.gain = null;
     this.voice = null;
     this.generation = 0;
     this.volume = 0.15;
@@ -26,28 +23,17 @@ export class AudioPlayer {
       this.voice.load();
       this.voice = null;
     }
-    if (this.source) {
-      this.source.stop();
-      this.source.disconnect();
-      this.source = null;
-    }
-    this.gain = null;
-    if (this.context) {
-      this.context.close().catch(()=>{});
-      this.context = null;
-    }
     this.status(message);
   }
 
   setVolume(volume) {
     this.volume = volume;
-    if (this.gain) this.gain.gain.value = volume;
     if (this.voice) this.voice.volume = volume * (this.musicEnvelope ?? 1);
   }
 
-  async playMusic(id, preview) {
+  async playMusic(track, preview) {
     const generation = this.generation;
-    const music = new Audio(new URL('./media/' + tracks[id] + '.ogg', import.meta.url).href);
+    const music = new Audio(new URL('./media/' + track.file, import.meta.url).href);
     this.voice = music;
     this.musicEnvelope = 0;
     music.volume = 0;
@@ -86,54 +72,10 @@ export class AudioPlayer {
       this.status(preview ? '安静模式不会播放声音' : '安静休息中');
       return true;
     }
-    if (Object.hasOwn(tracks, id)) return this.playMusic(id, preview);
-
-    const generation = this.generation;
-    const context = new AudioContext();
-    this.context = context;
-    try {
-      await context.resume();
-    } catch (error) {
-      if (generation !== this.generation) return false;
-      this.stop('环境声暂不可用，可选择安静休息。');
-      throw error;
-    }
-    if (generation !== this.generation) return false;
-    const buffer = context.createBuffer(1, context.sampleRate * 12, context.sampleRate);
-    const samples = buffer.getChannelData(0);
-    let low = 0, smooth = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const white = Math.random() * 2 - 1;
-      low = (low + 0.02 * white) / 1.02;
-      smooth = 0.85 * smooth + 0.15 * white;
-      const wave = 0.45 + 0.35 * Math.sin(2 * Math.PI * i / samples.length);
-      samples[i] = id === 'pink' ? smooth * 1.5 : low * 3 * (id === 'waves' ? wave : 1);
-    }
-    const source = context.createBufferSource();
-    const envelope = context.createGain();
-    this.source = source;
-    this.gain = context.createGain();
-    this.gain.gain.value = this.volume;
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(envelope).connect(this.gain).connect(context.destination);
-    const now = context.currentTime;
-    envelope.gain.setValueAtTime(0, now);
-    envelope.gain.linearRampToValueAtTime(1, now + 0.4);
-    source.start(now);
-    if (preview) {
-      const end = now + PREVIEW_SECONDS;
-      envelope.gain.setValueAtTime(1, end - 0.4);
-      envelope.gain.linearRampToValueAtTime(0, end);
-      source.stop(end);
-      source.onended = () => {
-        if (generation === this.generation) {
-          this.stop('试听结束，活动尚未开始');
-        }
-      };
-    }
-    this.status(preview ? '正在试听（5 秒），活动尚未开始' : '环境声正在播放');
-    return true;
+    const track = MEDIA.find(item => item.id === id);
+    if (track?.file) return this.playMusic(track, preview);
+    this.status('这段声音已下架，请选一首音乐或安静休息。');
+    return false;
   }
 
   async speak(text, {cloud = false, rate = 1} = {}) {

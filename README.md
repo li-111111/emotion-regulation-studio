@@ -13,7 +13,7 @@ npm ci
 npm start
 ```
 
-也可以双击 `start.cmd`。打包后的 Windows 便携程序位于 `dist/缓一步 0.5.0.exe`，无需安装 Node.js。未启用云端时可以体验固定活动流程和手动整理工作台。
+也可以双击 `start.cmd`。打包后的 Windows 便携程序位于 `dist/缓一步 0.6.0.exe`，无需安装 Node.js。未启用云端时可以体验固定活动流程和手动整理工作台。
 
 暂时拿不定主意时，可以点「我还不确定」。回答一个关于当前需求的问题后，桌面会建议一种现有活动。你可以采用或暂不选择，确认计划后再开始。
 
@@ -33,8 +33,8 @@ DeepSeek 当前配置使用 `MODEL_NAME=deepseek-flash`。网关对官方 DeepSe
 ## 三种主方案活动与情绪整理工作台
 
 - **任务拆解陪练**：情境、卡点与已尝试内容进入模型；得到具体步骤；支持“太大、已做过、少说一点”、自由反馈、直接编辑任务卡、跳过和本人确认完成。
-- **声音休息**：内置两首完整纯音乐录音：钢琴独奏《Meditation Impromptu 02》和吉他与弦乐《Windswept》。每首均可离线播放。也可以选三种合成环境声或安静模式。[来源与授权](src/media/CREDITS.md)。确认开始前可以试听 5 秒，也可以提前停止。试听期间活动计时不启动。环境声柔和起音，正式活动中可以调音量、切换或关声。
-- **简短语音引导**：同一段可重听，可选择下一次朗读的语速，也可随时切到文字。恢复语音后由用户点击朗读。每段播完保留在当前步骤，用户可以继续或跳过。默认的三段感官练习使用随包附带的普通话神经配音。启用云端后，还可在准备前选择「按本次情境生成引导」。用户改写或模型生成的自由文本由本机中文语音按句朗读，问句后留出停顿。可选云端 TTS 需要单独配置 `TTS_*`。
+- **声音休息**：可按听感选舒缓钢琴《Meditation Impromptu 02》、温柔弦乐《Windswept》、欢快弹拨《Carefree》、轻摇律动《Bossa Antigua》或梦幻慢拍《Dream Culture》。五首完整录音均可离线播放，也可选择安静休息。[来源与授权](src/media/CREDITS.md)。确认开始前可以试听 5 秒，也可以提前停止。试听期间活动计时不启动。音乐淡入播放，正式活动中可以调音量、切换或关声。
+- **简短语音引导**：同一段可重听，可选择下一次朗读的语速，也可随时切到文字。恢复语音后由用户点击朗读。每段播完保留在当前步骤，用户可以继续或跳过。三段内置练习使用随包附带的普通话女声。制作时按日常对话的方式演绎，用轻声邀请开始，在问句和收尾处调整语气。启用云端后，还可在准备前选择「按本次情境生成引导」。用户改写或模型生成的自由文本由本机中文语音按句朗读，问句后留出停顿。可选云端 TTS 需要单独配置 `TTS_*`。
 - **整理一下这件事**：先分别确认事实和当时的想法，再选择改写、保留原想法或跳过，最后确认一个小行动或直接复测。启用云端后，每个阶段可以主动请求候选，模型只接收该阶段所需内容。从行动卡可以把用户确认的小行动带到任务拆解，开始前仍需确认。
 
 规划网关连接失败时，应用保留输入和当前步骤。可以重试云端、继续当前步骤，或明确选择本次改用本地流程。该选择仅作用于本次活动。停止活动会关闭声音并取消待处理的请求。时间预算结束后由用户决定何时结束。
@@ -70,7 +70,7 @@ DeepSeek 当前配置使用 `MODEL_NAME=deepseek-flash`。网关对官方 DeepSe
 desktop/         Electron 主进程：隔离网络请求、加密令牌、持久化
 src/core.js      活动状态机、版本/命令去重、结构化计划校验
 src/app.js       界面与本地执行控制
-src/audio.js     环境声合成、分段语音与即时停止
+src/audio.js     离线曲目播放、分段语音与即时停止
 gateway/         可独立部署的无状态规划与语音网关
 tests/           状态机、HTTP 网关、真实 Electron 端到端测试
 ```
@@ -96,7 +96,7 @@ GitHub Actions 运行检查、测试并构建 Windows 便携包。开发依赖�
 
 ## 当前版本边界
 
-0.5.0 提供离线纯音乐与中文引导配音、独立调节流程、情绪整理工作台和检测 JSON 导入。DeepSeek 文本流程已做真实 API 联调。云端语音 TTS 需单独配置。本应用定位为日常支持练习。
+0.6.0 提供离线纯音乐与中文引导配音、独立调节流程、情绪整理工作台和检测 JSON 导入。DeepSeek 文本流程已做真实 API 联调。云端语音 TTS 需单独配置。本应用定位为日常支持练习。
 
 ## 相关论文与设计映射
 
@@ -107,7 +107,7 @@ GitHub Actions 运行检查、测试并构建 Windows 便携包。开发依赖�
 | Nahum-Shani et al. (2018), *Just-in-Time Adaptive Interventions (JITAIs) in Mobile Health: Key Components and Design Principles for Ongoing Health Behavior Support*, Annals of Behavioral Medicine. [DOI](https://doi.org/10.1007/s12160-016-9830-8) | 区分决策时点、可选干预、用于调整的信息和短期结果。可用于说明为何在用户确认需求和反馈后才调整活动。 |
 | Sui et al. (2026), *TEA-Bench: A Systematic Benchmarking of Tool-enhanced Emotional Support Dialogue Agent*, ACL. [原文与 PDF](https://aclanthology.org/2026.acl-long.2152/) | 工具增强情绪支持的过程评估。可借鉴其思路检查是否选对动作、工具是否执行，以及助手是否准确报告执行结果。 |
 | Amershi et al. (2019), *Guidelines for Human-AI Interaction*, CHI. [DOI](https://doi.org/10.1145/3290605.3300233) | 说明能力边界、提供纠正和退出、支持全局控制。对应即时停止、可忽略观察、模型失败后继续当前步骤。 |
-| Adiasto et al. (2022), *Music listening and stress recovery in healthy individuals: A systematic review with meta-analysis of experimental studies*, PLOS ONE. [开放全文](https://doi.org/10.1371/journal.pone.0270031) | 音乐聆听的总效应在该分析中未达统计显著。将其用于讨论个体差异和测试必要性，具体合成环境声需自行评估。 |
+| Adiasto et al. (2022), *Music listening and stress recovery in healthy individuals: A systematic review with meta-analysis of experimental studies*, PLOS ONE. [开放全文](https://doi.org/10.1371/journal.pone.0270031) | 音乐聆听的总效应在该分析中未达统计显著。将其用于讨论个体差异和测试必要性，各曲目的体验仍需由用户反馈评估。 |
 | Gollwitzer & Sheeran (2006), *Implementation Intentions and Goal Achievement: A Meta-Analysis of Effects and Processes*, Advances in Experimental Social Psychology. [作者机构记录](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | 可作为行动卡具体化的理论参考，例如把「开始写报告」细化为在某个时点打开一张结果图并写一句观察。本文研究的是实施意图。 |
 | Yu et al. (2020), *CH-SIMS: A Chinese Multimodal Sentiment Analysis Dataset with Fine-grained Annotation of Modality*, ACL. [原文与 PDF](https://aclanthology.org/2020.acl-main.343/) | 检测侧背景。分别标注文字、声音与画面，支持报告中解释为什么应保留单路来源及分歧。 |
 

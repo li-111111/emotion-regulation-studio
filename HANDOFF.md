@@ -1,6 +1,6 @@
 # 缓一步 · 项目交接
 
-当前版本为 **0.5.0**。声音休息新增钢琴独奏与吉他弦乐两首完整录音，简短引导默认使用三段内置中文配音；个性化云端引导仍可在准备时选择。[音频来源与授权](src/media/CREDITS.md)。
+当前版本为 **0.6.0**。声音休息提供舒缓钢琴、温柔弦乐、欢快弹拨、轻摇律动、梦幻慢拍和安静模式，简短引导默认使用三段带语气指令制作的普通话女声；个性化云端引导仍可在准备时选择。[音频来源与授权](src/media/CREDITS.md)。
 
 以下初次交接和基线报告日期为 2026-11-28，基线应用代码为 [3dc90d5](https://github.com/li-111111/emotion-regulation-studio/tree/3dc90d5cebc2b7f80dd6d9bcbdbdc092248843e1)。首次接手可以先运行桌面程序，按下表走完一个情景，再按负责的模块阅读代码和论文。
 
@@ -11,7 +11,7 @@
 | 已实现的入口 | 可直接用于交接演示的虚构情景 | 队友应看到什么 |
 | --- | --- | --- |
 | 主方案 · 任务拆解陪练 | 「明天交实验报告，我一直改格式，结果分析还没开始。」目标是开始一小步。 | 查看计划、确认开始；在云端模式反馈「这一步太大，只想先找到一张图」，查看修订后的任务卡。已完成或跳过的步骤保留。即时反馈问是否更容易开始，稍后复测问后来是否开始。 |
-| 主方案 · 声音休息 | 「调试了一个小时，现在只想安静三分钟。」目标是减少打扰。 | 明确要求安静时得到本地安静休息卡。若另选环境声，可先试听 5 秒，确认开始后再计时。用户可以关声或停止，结束后按选定目标反馈。 |
+| 主方案 · 声音休息 | 「调试了一个小时，现在只想安静三分钟。」目标是减少打扰。 | 明确要求安静时得到本地安静休息卡。若另选纯音乐，可先试听 5 秒，确认开始后再计时。用户可以关声或停止，结束后按选定目标反馈。 |
 | 主方案 · 简短语音引导 | 「快轮到我汇报，注意力一直跑到可能被问的问题上。」目标是把注意力带回眼前。 | 逐段查看或收听指引，重听、跳过或切到文字。复测问继续做事时能否把注意力带回来。 |
 | 首选备用方案 · 情绪整理工作台（已实现） | 「汇报时有一题没答上，老师让我补数据来源。我担心老师觉得我准备不足。」目标是理清这件事。 | 进入「整理一下这件事」，分别确认事实和担心。可自己写、请求两种其他理解、保留原想法或跳过。选定「找到该图的数据来源」后，可在复测后把该行动带入新一轮任务拆解，由用户再次确认开始。 |
 
@@ -29,7 +29,7 @@
    ```
 
 2. 首次演示可直接走本地流程。需要 DeepSeek 时，在项目目录执行 `Copy-Item .env.example .env`（首次配置），在本机编辑器内填写自己的 `MODEL_API_KEY`，核对 `MODEL_BASE_URL` 和 `MODEL_NAME`。交接版本联调用的模型标识为 `deepseek-flash`。在第二个终端执行 `npm.cmd run gateway` 并保持运行。在桌面「连接与隐私」填入 `http://127.0.0.1:8787`，勾选「允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商」，保存设置。网关令牌栏只在网关配置了 `GATEWAY_TOKEN` 时填写相同的令牌。
-3. 演示跨重启复测时，在「连接与隐私」单独勾选本机保存。复测入口在「记录与复测」。打包请执行 `npm.cmd run package:win`，生成的 `dist/缓一步 0.5.0.exe` 可供 Windows 离线体验。需要云端时仍需可访问的规划网关。构建目录、本机密钥、个人活动记录和测试档案均不随源码交接。[配置模板](.env.example) · [构建工作流](.github/workflows/ci.yml)
+3. 演示跨重启复测时，在「连接与隐私」单独勾选本机保存。复测入口在「记录与复测」。打包请执行 `npm.cmd run package:win`，生成的 `dist/缓一步 0.6.0.exe` 可供 Windows 离线体验。需要云端时仍需可访问的规划网关。构建目录、本机密钥、个人活动记录和测试档案均不随源码交接。[配置模板](.env.example) · [构建工作流](.github/workflows/ci.yml)
 
 ## 接下来维护哪部分代码
 
@@ -62,7 +62,7 @@
 | Nahum-Shani 等（2018），*Just-in-Time Adaptive Interventions (JITAIs) in Mobile Health*，Annals of Behavioral Medicine。[论文](https://pubmed.ncbi.nlm.nih.gov/27663578/) | 何时调整支持、依据哪些信息、看什么短期结果？可对照需求确认、活动中反馈与目标复测。 |
 | Sui 等（2026），*TEA-Bench: A Systematic Benchmarking of Tool-enhanced Emotional Support Dialogue Agent*，ACL。[论文与 PDF](https://aclanthology.org/2026.acl-long.2152/) | 怎样评估会调用工具的情绪支持助手？可分别检查计划是否合适、桌面动作是否执行、结果是否准确反馈。 |
 | Amershi 等（2019），*Guidelines for Human-AI Interaction*，CHI。[论文](https://doi.org/10.1145/3290605.3300233) · [作者团队资料](https://www.microsoft.com/en-us/research/project/guidelines-for-human-ai-interaction/overview/) | 如何让用户纠正或退出？可对照编辑步骤、即时停止、云端失败后的恢复选项。 |
-| Adiasto 等（2022），*Music listening and stress recovery in healthy individuals*，PLOS ONE。[开放全文](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0270031) | 声音休息如何评估？该音乐聆听综述的总体效果未达显著，项目使用的合成环境声还需单独评估；可让用户选择安静并反馈被打扰程度。 |
+| Adiasto 等（2022），*Music listening and stress recovery in healthy individuals*，PLOS ONE。[开放全文](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0270031) | 声音休息如何评估？该音乐聆听综述的总体效果未达显著，项目选曲与个人喜好还需单独评估；可让用户选择安静并反馈被打扰程度。 |
 | Gollwitzer 与 Sheeran（2006），*Implementation Intentions and Goal Achievement*，Advances in Experimental Social Psychology。[作者机构页面及 PDF](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | 如何把意图变成可观察的小行动？可用「打开结果图时，先写下一句观察」说明动作与启动情境。 |
 
 ### 首选备用方案 · 情绪整理工作台

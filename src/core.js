@@ -11,13 +11,17 @@ export const ACTIVITIES = {
   organizer: {title: '整理一下这件事', short: '分开事实、想法与下一步', icon: '◇'}
 };
 export const MEDIA = [
-  {id: 'piano', title: '钢琴独奏 · Meditation Impromptu 02', description: '无歌词的舒缓钢琴曲'},
-  {id: 'guitar', title: '吉他与弦乐 · Windswept', description: '无歌词的吉他与弦乐曲'},
-  {id: 'quiet', title: '安静休息', description: '无声音'},
-  {id: 'brown', title: '柔和低频声', description: '程序合成、低沉、无人声'},
-  {id: 'pink', title: '轻柔沙沙声', description: '程序合成、均匀、无人声'},
-  {id: 'waves', title: '缓慢起伏声', description: '程序合成、缓慢起伏、无人声'}
+  {id: 'piano', title: '舒缓钢琴 · Meditation Impromptu 02', description: '钢琴独奏，旋律舒展', file: 'meditation-impromptu-02.ogg'},
+  {id: 'guitar', title: '温柔弦乐 · Windswept', description: '吉他与弦乐，节奏平稳', file: 'windswept.ogg'},
+  {id: 'carefree', title: '欢快弹拨 · Carefree', description: '尤克里里、马林巴与钟琴，明亮跳跃', file: 'carefree.ogg'},
+  {id: 'bossa', title: '轻摇律动 · Bossa Antigua', description: '巴萨诺瓦风格，吉他、贝斯与鼓', file: 'bossa-antigua.ogg'},
+  {id: 'dream', title: '梦幻慢拍 · Dream Culture', description: '钢琴与轻打击乐，带延展的回响', file: 'dream-culture.ogg'},
+  {id: 'quiet', title: '安静休息', description: '无声音'}
 ];
+// 老版本的网关或活动记录可能仍引用已撤下的合成声音。
+function activeMediaId(id) {
+  return ['brown','pink','waves'].includes(id) ? 'quiet' : id;
+}
 export function rating(value) {
   if (!Number.isInteger(value) || value < 0 || value > 10) throw Error('请填写 0–10 的自评');
   return value;
@@ -30,8 +34,9 @@ export function validatePlan(raw, activity) {
         typeof step.text !== 'string' || !step.text.trim() || step.text.length > 500) throw Error('计划步骤格式无效');
   }
   if (typeof raw.reason !== 'string' || raw.reason.length > 300) throw Error('计划理由格式无效');
-  if (!MEDIA.some(m => m.id === raw.mediaId)) throw Error('计划包含未知音频');
-  return {activity, reason: raw.reason, mediaId: raw.mediaId,
+  const mediaId = activeMediaId(raw.mediaId);
+  if (!MEDIA.some(m => m.id === mediaId)) throw Error('计划包含未知音频');
+  return {activity, reason: raw.reason, mediaId,
     steps: raw.steps.map(s => ({title: s.title, text: s.text}))};
 }
 export function localPlan(context, feedback = '', currentPlan = null, currentStep = 0) {
@@ -53,7 +58,8 @@ export function localPlan(context, feedback = '', currentPlan = null, currentSte
   } else steps = [{title: '留一点休息时间', text: '暂时放下手头任务，选择舒服的姿势。声音可以随时切换或关闭，时间到了也由你决定何时结束。'}];
   if (/少说|太啰嗦/.test(feedback)) steps = steps.map(s => ({...s, text: s.text.split('。')[0] + '。'}));
   const defaultMedia = activity === 'break' && context.goalId !== 'reduce_sound' ? 'piano' : 'quiet';
-  const mediaId = activity === 'break' ? currentPlan?.mediaId ?? defaultMedia : 'quiet';
+  const previousMedia = activeMediaId(currentPlan?.mediaId);
+  const mediaId = activity === 'break' && MEDIA.some(track => track.id === previousMedia) ? previousMedia : defaultMedia;
   return {activity, mediaId, reason: '本地固定流程，不代表大模型理解或生成。' + (situation ? '可以直接修改步骤内容。' : ''), steps};
 }
 export class Session {

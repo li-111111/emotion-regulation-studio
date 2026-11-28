@@ -59,7 +59,8 @@ export function validateRequest(body) {
   return {context: {activity:c.activity,pre:c.pre,seconds:c.seconds,situation:c.situation,tried:c.tried,preference:c.preference, ...(goal ? {goal: goal.label} : {}), ...(scene ? {scene} : {})},
     feedback:body.feedback, memories:body.memories.map(m=>({text:m.text,date:m.date})),
     currentStep, currentPlan, stepOutcomes,
-    stepsRemaining: MAX_PLAN_STEPS - (c.activity === 'task_split' ? currentStep : 0), media:MEDIA};
+    stepsRemaining: MAX_PLAN_STEPS - (c.activity === 'task_split' ? currentStep : 0),
+    media: MEDIA.map(({id,title,description}) => ({id,title,description}))};
 }
 export function createGateway(env = process.env, fetcher = fetch) {
   let active = 0;
