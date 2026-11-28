@@ -30,3 +30,22 @@ test('网关对明确的安静休息直接返回纯休息卡，不依赖模型�
   }
   assert.equal(providerCalls, 0);
 });
+
+test('修订网关只转发确认的目标和有效的历史步骤状态', async t => {
+  let sent;
+  const currentPlan = localPlan(context);
+  const url=await setup(t,{MODEL_API_KEY:'test'},async(_url,opts)=>{
+    sent=JSON.parse(JSON.parse(opts.body).messages[1].content);
+    return Response.json({choices:[{message:{content:JSON.stringify(currentPlan)}}]});
+  });
+  const request = { ...payload, context:{...context,goalId:'start_task'}, currentPlan, currentStep:2,
+    stepOutcomes:['completed','skipped'], feedback:'缺少材料，调一下下一步' };
+  const send = patch => fetch(url+'/plan',{method:'POST',body:JSON.stringify({...request,...patch})});
+  assert.equal((await send({})).status,200);
+  assert.equal(sent.context.goal,'更容易开始一小步');
+  assert.equal(sent.currentStep,2);
+  assert.deepEqual(sent.stepOutcomes,['completed','skipped']);
+  assert.equal(sent.stepsRemaining,3);
+  assert.equal((await send({stepOutcomes:['completed','skipped','completed']})).status,400);
+  assert.equal((await send({context:{...request.context,goalId:'recover'}})).status,400);
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Session,localPlan,validatePlan} from '../src/core.js';
+import {Session,completeFollowup,localPlan,validatePlan} from '../src/core.js';
 import {quietRestPlan, stopFeedbackReason} from '../src/activity-intent.js';
 const context={activity:'task_split',pre:6,seconds:180,situation:'报告写不出来',tried:'查过资料',preference:'少说一点'};
 test('停止使迟到计划失效，也不会被当成完成',()=>{const s=new Session(context,localPlan(context));s.start();const token=s.token();s.finish('cancelled');assert.equal(s.revise(localPlan(context),token,'c1'),false);assert.equal(s.record.status,'cancelled');assert.equal(s.record.post,null);});
@@ -33,4 +33,42 @@ test('明确只想安静时使用一张纯休息卡，普通环境声选择仍�
   assert.equal(quietRestPlan({...rest, situation:'朋友说：“只想安静休息”', preference:''}), null);
   assert.equal(quietRestPlan({...rest, preference:'只要安静休息'}, '改播低频声'), null);
   assert.equal(quietRestPlan(context, '我只想安静休息'), null);
+});
+
+test('任务修订保留完成和跳过的步骤，并排除模型重复提出的已处理卡片', () => {
+  const original = localPlan(context);
+  const session = new Session(context, original);
+  session.start();session.next(true);session.next(false);
+  const current = session.token();
+  const revised = {...original, steps: [original.steps[0], {title:'只打开一张图',text:'找到一张结果图即可。'}]};
+  assert.equal(session.revise(revised,current,'revise-1'),true);
+  assert.equal(session.record.index,2);
+  assert.deepEqual(session.record.stepOutcomes,['completed','skipped']);
+  assert.deepEqual(session.record.plan.steps.slice(0,2),original.steps.slice(0,2));
+  assert.equal(session.record.plan.steps[2].title,'只打开一张图');
+  assert.throws(()=>session.revise({...original,steps:[original.steps[0]]},session.token(),'revise-2'),/重复已处理/);
+  assert.deepEqual(session.record.plan.steps.slice(0,2),original.steps.slice(0,2));
+  assert.equal(session.revise(revised,current,'late'),false);
+  session.next(true);
+  assert.deepEqual(session.record.stepOutcomes,['completed','skipped','completed']);
+});
+
+test('即时和稍后目标反馈独立保存，缺失或旧记录不会生成目标成绩', () => {
+  const s = new Session({...context,goalId:'start_task'},localPlan(context));
+  s.start();s.finish('completed');
+  assert.throws(()=>s.assess(5,'same',30,'invalid'),/目标复测选项无效/);
+  assert.equal(s.record.post,null);
+  s.assess(5,'same',30,'some');
+  assert.throws(()=>completeFollowup(s.record,5,'same','worse'),/目标复测选项无效/);
+  assert.equal(s.record.followup.status,'pending');
+  assert.equal(completeFollowup(s.record,3,'unsure','no'),true);
+  assert.equal(s.record.goalOutcome,'some');
+  assert.equal(s.record.followup.goalOutcome,'no');
+  assert.equal(completeFollowup(s.record,2,'helpful','yes'),false);
+
+  const legacy = new Session(context,localPlan(context));
+  legacy.start();legacy.finish('completed');legacy.assess(4,'same',30);
+  delete legacy.record.goalOutcome;
+  assert.equal(completeFollowup(legacy.record,3,'same',''),true);
+  assert.equal(legacy.record.followup.goalOutcome,null);
 });

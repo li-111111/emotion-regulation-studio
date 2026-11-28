@@ -1,3 +1,8 @@
+import {goalFor, goalAnswer} from './goals.js';
+
+export const MAX_PLAN_STEPS = 5;
+const HELPFULNESS = ['helpful','same','worse','unsure'];
+
 export const ACTIVITIES = {
   task_split: {title: '任务拆解陪练', short: '找到能开始的一小步', icon: '↗'},
   break: {title: '声音休息', short: '给自己留一点安静', icon: '≈'},
@@ -16,7 +21,7 @@ export function rating(value) {
 }
 export function validatePlan(raw, activity) {
   if (!raw || raw.activity !== activity || !ACTIVITIES[activity]) throw Error('计划的活动类型不匹配');
-  if (!Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 5) throw Error('计划需要 1–5 个步骤');
+  if (!Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > MAX_PLAN_STEPS) throw Error('计划需要 1–5 个步骤');
   for (const step of raw.steps) {
     if (typeof step.title !== 'string' || !step.title.trim() || step.title.length > 80 ||
         typeof step.text !== 'string' || !step.text.trim() || step.text.length > 500) throw Error('计划步骤格式无效');
@@ -26,7 +31,7 @@ export function validatePlan(raw, activity) {
   return {activity, reason: raw.reason, mediaId: raw.mediaId,
     steps: raw.steps.map(s => ({title: s.title, text: s.text}))};
 }
-export function localPlan(context, feedback = '') {
+export function localPlan(context, feedback = '', currentPlan = null, currentStep = 0) {
   const {activity, situation} = context;
   let steps;
   if (activity === 'task_split') {
@@ -36,6 +41,10 @@ export function localPlan(context, feedback = '') {
       : '用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。'},
     {title: '做一个可以检查的小动作', text: '从刚才的卡点选一个动作：找到一条报错、打开一张结果图，或写下一句疑问。你可以修改这张卡。'},
     {title: '看看下一步', text: '记录刚才做到了什么。你可以继续，也可以在这里结束，之后再处理剩下的部分。'}];
+    if (currentPlan && /已经做过|已经完成/.test(feedback)) {
+      const later = currentPlan.steps.slice(currentStep + 1);
+      steps = later.length ? later : [{title: '确认还剩什么', text: '记下一件还没解决的事。如果已经做到想做的部分，可以在这里结束。'}];
+    }
   } else if (activity === 'grounding') {
     steps = [{title: '看看身边', text: '如果愿意，看看身边一件物品，留意它的颜色或形状。保持睁眼就可以。准备好后再点下一步。'},
     {title: '感受接触', text: '留意脚与地面，或身体与椅子的接触。选择一种舒适的感觉，也可以跳过。'},
@@ -47,9 +56,10 @@ export function localPlan(context, feedback = '') {
 export class Session {
   constructor(context, plan, source = 'local') {
     rating(context.pre);
+    if (context.goalId && !goalFor(context.activity, context.goalId)) throw Error('调节目标与活动不匹配');
     this.record = {id: crypto.randomUUID(), createdAt: new Date().toISOString(), context: structuredClone(context),
       activity: context.activity, source, status: 'ready', version: 1, plan: validatePlan(plan, context.activity),
-      index: 0, events: [], post: null, helpfulness: null, followup: null, elapsed: 0};
+      index: 0, stepOutcomes: [], events: [], post: null, helpfulness: null, goalOutcome: null, followup: null, elapsed: 0};
     this.commands = new Set();
     this.event('plan_created', {plan: structuredClone(this.record.plan), source});
   }
@@ -60,12 +70,26 @@ export class Session {
   revise(plan, token, commandId) {
     if (!this.matches(token) || this.commands.has(commandId)) return false;
     const validated = validatePlan(plan, this.record.activity);
-    this.commands.add(commandId); this.record.plan = validated; this.record.index = 0;
-    this.record.version++; this.event('plan_revised', {plan: validated}); return true;
+    const keep = this.record.activity === 'task_split' ? this.record.index : 0;
+    const stepsBefore = this.record.plan.steps.slice(0, keep);
+    const visitedText = new Set(stepsBefore.map(step => step.text.trim()));
+    const upcoming = validated.steps.filter(step => !visitedText.has(step.text.trim())).slice(0, MAX_PLAN_STEPS - keep);
+    if (!upcoming.length) throw Error('这次调整只是重复已处理的步骤。你可以重试或直接改写当前步骤。');
+
+    this.commands.add(commandId);
+    this.record.plan = {...validated, steps: [...stepsBefore, ...upcoming]};
+    this.record.index = keep;
+    this.record.stepOutcomes = this.record.stepOutcomes.slice(0, keep);
+    this.record.version++;
+    this.event('plan_revised', {plan: structuredClone(this.record.plan), preservedSteps: keep});
+    return true;
   }
   next(completed = false) {
     if (this.record.status !== 'running') return false;
-    this.event(completed ? 'step_completed_by_user' : 'step_skipped', {index: this.record.index});
+    this.record.stepOutcomes[this.record.index] = completed ? 'completed' : 'skipped';
+    this.event(completed ? 'step_completed_by_user' : 'step_skipped', {
+      index: this.record.index, title: this.record.plan.steps[this.record.index].title
+    });
     this.record.version++;
     if (this.record.index < this.record.plan.steps.length - 1) this.record.index++;
     else this.finish('completed');
@@ -76,11 +100,23 @@ export class Session {
     this.record.status = status; this.record.version++; this.event(status, {reason});
     this.record.endedAt = new Date().toISOString();
   }
-  assess(post, helpfulness, followupMinutes = 0) {
+  assess(post, helpfulness, followupMinutes = 0, outcome = null) {
     if (!['completed', 'cancelled'].includes(this.record.status)) throw Error('请先结束活动');
-    if (!['helpful','same','worse','unsure'].includes(helpfulness)) throw Error('请选择帮助程度');
+    if (!HELPFULNESS.includes(helpfulness)) throw Error('请选择帮助程度');
+    const checkedOutcome = goalAnswer(this.record, 'now', outcome);
     this.record.post = rating(post); this.record.helpfulness = helpfulness;
+    this.record.goalOutcome = checkedOutcome;
     if (followupMinutes) this.record.followup = {status: 'pending', dueAt: new Date(Date.now()+followupMinutes*60000).toISOString()};
-    this.event('assessment', {post, helpfulness});
+    this.event('assessment', {post, helpfulness, goalOutcome: checkedOutcome});
   }
+}
+
+export function completeFollowup(record, post, helpfulness, outcome) {
+  if (record.followup?.status !== 'pending') return false;
+  if (!HELPFULNESS.includes(helpfulness)) throw Error('请选择稍后帮助程度');
+  const checkedOutcome = goalAnswer(record, 'later', outcome);
+  const at = new Date().toISOString();
+  record.followup = {...record.followup, status: 'completed', post: rating(post), helpfulness, goalOutcome: checkedOutcome, completedAt: at};
+  record.events.push({at, type: 'followup_completed', goalOutcome: checkedOutcome});
+  return true;
 }

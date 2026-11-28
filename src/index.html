@@ -11,23 +11,34 @@
 <section id="home" class="view">
 <div class="intro"><span class="eyebrow">A LITTLE SPACE, JUST FOR YOU</span><h1>先缓一步，再往前走。</h1><p>不必马上解决全部。说说现在的情况，我们从一件小事开始。</p></div>
 <div id="setup"><div id="activity-options" class="activity-grid"></div>
+<section id="need-panel" class="panel" aria-labelledby="need-question" hidden>
+<h2 id="need-question">现在怎样会对你更有帮助？</h2>
+<div id="need-options" class="chips" role="group" aria-labelledby="need-question"></div>
+<div id="need-suggestion" class="need-suggestion" hidden>
+<p id="suggestion-text" role="status"></p>
+<div class="row"><button id="use-suggestion" class="primary">采用这项建议</button><button id="decline-suggestion">先不选</button></div>
+</div></section>
 <div class="panel"><div class="panel-title"><h2>现在，你希望怎样被帮助？</h2><span>只说你愿意说的</span></div>
 <label for="situation">发生了什么，或现在想做什么</label><textarea id="situation" maxlength="2000" rows="3" placeholder="例如：报告写不下去了，有点烦。还有十分钟，想先找到一个能开始的小步骤。"></textarea>
 <div class="two-col"><div><label for="tried">已经尝试过什么 <span>选填</span></label><input id="tried" maxlength="2000" placeholder="比如：查过资料，但还不知道从哪写"></div><div><label for="preference">希望怎样陪你 <span>选填</span></label><input id="preference" maxlength="2000" placeholder="比如：少说一点、不要雨声"></div></div>
 <div class="two-col"><div><label for="duration">这次留多少时间</label><select id="duration"><option value="180">3 分钟 · 短暂调整</option><option value="300">5 分钟 · 慢慢开始</option><option value="600">10 分钟 · 做一点事情</option></select></div><div><label for="pre">此刻的困扰程度</label><select id="pre"><option value="">请选择 0–10，完全由你判断</option></select></div></div>
+<div id="goal-picker"><label for="goal">本次调节目标</label><select id="goal"></select></div>
 <div class="form-bottom"><small id="privacy-caption">当前输入仅在本次使用中保留。</small><button id="plan" class="primary">准备本次计划 <span>→</span></button><button id="cancel-plan" hidden>取消请求</button></div>
 </div></div>
 <div id="session" hidden><div class="session-top"><span class="badge" id="session-source"></span><span id="timer">00:00</span><button id="stop" class="danger">立即停止</button></div>
-<div class="panel plan-panel"><span class="eyebrow" id="step-label">本次计划</span><h2 id="step-title"></h2><p id="reason" class="muted"></p><p id="step-text" class="step-text"></p><ol id="plan-list"></ol>
+<div class="panel plan-panel"><span class="eyebrow" id="step-label">本次计划</span><h2 id="step-title"></h2><p id="plan-goal" class="muted"></p><p id="reason" class="muted"></p><p id="step-text" class="step-text"></p><ol id="plan-list"></ol>
+<section id="task-progress" aria-labelledby="progress-heading" hidden><h3 id="progress-heading">任务进度</h3><ol id="progress-list"></ol></section>
 <div id="media-controls" hidden><label for="media">声音选择</label><select id="media"></select><div class="row"><button id="play-media">播放 / 切换声音</button><button id="stop-media">关闭声音</button></div></div>
 <div id="voice-controls" hidden><div class="row"><button id="speak">朗读这一段</button><button id="stop-voice">只看文字</button></div><label class="check"><input type="checkbox" id="cloud-voice">本段使用云端语音（需配置并允许云端处理）</label></div>
 <div id="sound-controls"><label for="volume">音量</label><input type="range" id="volume" min="0" max="50" value="15"><p class="muted" id="audio-status" aria-live="polite">声音尚未开始</p></div>
 <div class="row actions"><button id="start" class="primary">确认，开始活动</button><button id="next" class="primary" hidden>完成这一步</button><button id="skip" hidden>跳过这一步</button><button id="finish" hidden>结束并复测</button></div></div>
 <div id="feedback-box" class="panel" hidden><h2>现在这样合适吗？</h2><div class="chips"><button data-feedback="这一步太大，请缩小">这一步太大</button><button data-feedback="这一步我已经做过了">已经做过</button><button data-feedback="请少说一点">少说一点</button><button id="uncomfortable" class="danger">不舒服，停止</button></div><label for="feedback">告诉我需要怎样调整</label><div class="row"><input id="feedback" maxlength="1000" placeholder="比如：还没有结果图，先帮我想想怎么整理"><button id="adjust">调整下一步</button></div><label for="edit-step">也可以直接改成你想做的一步</label><div class="row"><input id="edit-step" maxlength="500" placeholder="用自己的话改写当前步骤"><button id="save-step">采用我的说法</button></div><button id="switch" class="text-btn">换一种活动 →</button></div></div>
-<div id="assessment" class="panel" hidden><span class="eyebrow">CHECK IN WITH YOURSELF</span><h2>现在的体验怎么样？</h2><p>没有变化或不太舒服，也都值得记录。</p><div class="two-col"><div><label for="post">现在的困扰程度</label><select id="post"><option value="">请选择 0–10</option></select></div><div><label for="helpfulness">这次是否有帮助</label><select id="helpfulness"><option value="">请选择</option><option value="helpful">有帮助</option><option value="same">没什么变化</option><option value="worse">更不舒服</option><option value="unsure">还不确定</option></select></div></div><label class="check"><input id="followup" type="checkbox">30 分钟后再看看（应用内待办，需要允许本地保存）</label><label for="note">下次希望记住什么 <span>选填，保存前可在“我的偏好”确认</span></label><input id="note" maxlength="400" placeholder="比如：写报告时，希望执行过程中减少语音提示"><div class="row"><button id="save-assessment" class="primary">记录本次反馈</button><button id="skip-assessment">暂不填写</button></div></div>
+<div id="assessment" class="panel" hidden><span class="eyebrow">CHECK IN WITH YOURSELF</span><h2>现在的体验怎么样？</h2><p>没有变化或不太舒服，也都值得记录。</p><div class="two-col"><div><label for="post">现在的困扰程度</label><select id="post"><option value="">请选择 0–10</option></select></div><div><label for="helpfulness">这次是否有帮助</label><select id="helpfulness"><option value="">请选择</option><option value="helpful">有帮助</option><option value="same">没什么变化</option><option value="worse">更不舒服</option><option value="unsure">还不确定</option></select></div></div>
+<div id="goal-check" hidden><label for="goal-result" id="goal-question"></label><select id="goal-result"></select></div>
+<label class="check"><input id="followup" type="checkbox">30 分钟后再看看（应用内待办，需要允许本地保存）</label><label for="note">下次希望记住什么 <span>选填，保存前可在“我的偏好”确认</span></label><input id="note" maxlength="400" placeholder="比如：写报告时，希望执行过程中减少语音提示"><div class="row"><button id="save-assessment" class="primary">记录本次反馈</button><button id="skip-assessment">暂不填写</button></div></div>
 </section>
 <section id="history" class="view" hidden><div class="intro"><span class="eyebrow">YOUR OWN PACE</span><h1>每一次尝试，都有记录。</h1><p>自评属于你的体验；缺少复测时，不推断改善。</p></div><div class="row"><button id="export">导出记录</button><button id="retry-save" hidden>重试保存</button></div><div id="history-list"></div></section>
 <section id="memory" class="view" hidden><div class="intro"><span class="eyebrow">WHAT WORKS FOR YOU</span><h1>让陪伴更合你的习惯。</h1><p>偏好带有情境和日期。你确认后才会用于后续计划，随时可以修改或删除。</p></div><div id="memory-list"></div></section>
 <section id="settings" class="view" hidden><div class="intro"><span class="eyebrow">YOU ARE IN CONTROL</span><h1>连接与隐私</h1><p>分别决定是否使用云端、是否在本机保存记录。</p></div><div class="panel"><label for="gateway">规划网关地址</label><input id="gateway" placeholder="http://127.0.0.1:8787"><label for="token">网关访问令牌 <span>不是模型供应商 API Key；留空保留已有令牌</span></label><input type="password" id="token" autocomplete="off"><label class="check"><input id="clear-token" type="checkbox">清除已保存的网关令牌</label><label class="check"><input id="cloud" type="checkbox">允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商</label><label class="check"><input id="persist" type="checkbox">允许在本机保存活动内容、反馈和偏好（关闭后清除磁盘上的这些记录，本次内存仍可查看）</label><p class="muted">供应商密钥仅配置在服务端 .env。未启用云端时使用明确标记的固定流程。此版本不采集摄像头或麦克风。</p><button id="save-settings" class="primary">保存设置</button></div></section>
-<footer>一点空间，一小步行动。<span>缓一步 / 0.1</span></footer></main>
+<footer>一点空间，一小步行动。<span>缓一步 / 0.2</span></footer></main>
 <script src="app.js" type="module"></script></body></html>
