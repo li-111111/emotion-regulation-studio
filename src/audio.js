@@ -96,14 +96,14 @@ export class AudioPlayer {
     return false;
   }
 
-  async speak(text, {cloud = false, rate = 1} = {}) {
+  async speak(text, {mode = 'system', rate = 1, fallback = ''} = {}) {
     this.stop();
     const generation = this.generation;
     const ended = () => {
       if (generation !== this.generation) return;
       this.systemSpeech = false;
       this.speechActive(false);
-      this.status('已播完，等待你决定下一步');
+      this.status(fallback + '已播完，等待你决定下一步');
     };
     const failed = message => {
       if (generation !== this.generation) return;
@@ -111,8 +111,11 @@ export class AudioPlayer {
       this.speechActive(false);
       this.status(message);
     };
-    if (cloud) {
-      this.status('正在合成当前一段…');
+    const clip = bundledSpeech(text);
+    const dynamic = !clip && mode !== 'system';
+    const label = mode === 'local' ? '本机 Serena' : '共享网关音色';
+    if (dynamic) {
+      this.status(label + '正在合成…');
       try {
         const {mime, audio} = await this.speech({text});
         if (generation !== this.generation) return false;
@@ -125,62 +128,60 @@ export class AudioPlayer {
         this.speechActive(true);
         await voice.play();
         if (generation !== this.generation) return false;
-        this.status('正在播放云端引导');
-      } catch (error) {
+        this.status('正在播放' + label);
+        return mode;
+      } catch {
         if (generation !== this.generation) return false;
-        failed('云端语音暂不可用，可使用本机语音或阅读文字。');
-        throw error;
+        return this.speak(text,{rate,mode:'system',fallback:label + '暂不可用，'});
       }
-    } else {
-      const clip = bundledSpeech(text);
-      if (clip) {
-        const recording = new Audio(new URL('./media/' + clip + '.ogg', import.meta.url).href);
-        this.voice = recording;
-        recording.volume = this.volume;
-        recording.playbackRate = rate;
-        recording.onended = ended;
-        recording.onerror = () => failed('引导音频无法播放，当前步骤仍可阅读。');
-        this.speechActive(true);
-        try { await recording.play(); }
-        catch { failed('引导音频无法播放，当前步骤仍可阅读。'); return false; }
-        if (generation !== this.generation) return false;
-        this.status(clip.startsWith('guide-') ? '正在播放中文引导配音' : '正在播放对话配音');
-        return 'recording';
-      }
-      const voices = speechSynthesis.getVoices().filter(v => v.localService && /^zh/i.test(v.lang));
-      const mandarin = voices.filter(v => !/HK|yue/i.test(v.lang));
-      const voice = mandarin.find(v => /natural|neural|premium|自然/i.test(v.name)) || mandarin[0] || voices[0];
-      if (!voice) {
-        this.status('未找到本机中文语音，当前步骤仍可阅读。');
-        return false;
-      }
-      const sentences = text.match(/[^。！？!?；;\n]+[。！？!?；;]*|[。！？!?；;]+/gu) || [text];
-      const readSentence = index => {
-        if (generation !== this.generation) return;
-        const phrase = sentences[index];
-        const utterance = new SpeechSynthesisUtterance(phrase);
-        utterance.lang = voice.lang;
-        utterance.voice = voice;
-        const question = /[?？]/u.test(phrase);
-        utterance.rate = rate * (question ? 0.94 : 0.97);
-        utterance.pitch = question ? 1.06 : 1;
-        utterance.volume = this.volume;
-        utterance.onstart = () => {
-          if (generation === this.generation) this.status('正在播放系统语音');
-        };
-        utterance.onend = () => {
-          if (generation !== this.generation) return;
-          if (index + 1 === sentences.length) ended();
-          else this.pauseTimer = setTimeout(() => readSentence(index + 1), question ? 700 : 400);
-        };
-        utterance.onerror = () => failed('语音播放中断，文字仍可使用');
-        speechSynthesis.speak(utterance);
-      };
-      this.status('正在朗读当前一段…');
-      this.systemSpeech = true;
-      this.speechActive(true);
-      readSentence(0);
     }
-    return true;
+    if (clip) {
+      const recording = new Audio(new URL('./media/' + clip + '.ogg', import.meta.url).href);
+      this.voice = recording;
+      recording.volume = this.volume;
+      recording.playbackRate = rate;
+      recording.onended = ended;
+      recording.onerror = () => failed('引导音频无法播放，当前步骤仍可阅读。');
+      this.speechActive(true);
+      try { await recording.play(); }
+      catch { failed('引导音频无法播放，当前步骤仍可阅读。'); return false; }
+      if (generation !== this.generation) return false;
+      this.status(clip.startsWith('guide-') ? '正在播放中文引导配音' : '正在播放对话配音');
+      return 'recording';
+    }
+    const voices = speechSynthesis.getVoices().filter(v => v.localService && /^zh/i.test(v.lang));
+    const mandarin = voices.filter(v => !/HK|yue/i.test(v.lang));
+    const voice = mandarin.find(v => /natural|neural|premium|自然/i.test(v.name)) || mandarin[0] || voices[0];
+    if (!voice) {
+      this.status(fallback + '未找到本机中文语音，当前文字仍可阅读。');
+      return false;
+    }
+    const sentences = text.match(/[^。！？!?；;\n]+[。！？!?；;]*|[。！？!?；;]+/gu) || [text];
+    const readSentence = index => {
+      if (generation !== this.generation) return;
+      const phrase = sentences[index];
+      const utterance = new SpeechSynthesisUtterance(phrase);
+      utterance.lang = voice.lang;
+      utterance.voice = voice;
+      const question = /[?？]/u.test(phrase);
+      utterance.rate = rate * (question ? 0.94 : 0.97);
+      utterance.pitch = question ? 1.06 : 1;
+      utterance.volume = this.volume;
+      utterance.onstart = () => {
+        if (generation === this.generation) this.status(fallback + '正在播放系统语音');
+      };
+      utterance.onend = () => {
+        if (generation !== this.generation) return;
+        if (index + 1 === sentences.length) ended();
+        else this.pauseTimer = setTimeout(() => readSentence(index + 1), question ? 700 : 400);
+      };
+      utterance.onerror = () => failed('语音播放中断，文字仍可使用');
+      speechSynthesis.speak(utterance);
+    };
+    this.status(fallback + '正在准备系统语音…');
+    this.systemSpeech = true;
+    this.speechActive(true);
+    readSentence(0);
+    return 'system';
   }
 }

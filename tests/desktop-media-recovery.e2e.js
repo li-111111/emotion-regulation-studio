@@ -33,7 +33,7 @@ function seedMemory(id,sceneId,text,confirmed=true){return {id,sceneId,text,conf
 await fs.writeFile(path.join(dir,'studio.json'), JSON.stringify({records:[],memories:[
   seedMemory('report','report','写报告时要简短提示'),seedMemory('coding','experiment','调试时想把报错先保存下来'),
   seedMemory('candidate','report','未确认提示',false),seedMemory('legacy',undefined,'早期偏好')
-],settings:{persist:true,cloud:true,gateway:`http://127.0.0.1:${server.address().port}`,token:''}}));
+],settings:{persist:true,cloud:true,gateway:`http://127.0.0.1:${server.address().port}`,token:'',voiceMode:'gateway'}}));
 const env={...process.env,STUDIO_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE;
 const executablePath=process.env.STUDIO_TEST_EXE;
 let app;
@@ -106,7 +106,9 @@ try {
   await control('situation').fill('汇报前有点紧张，想看看眼前的东西');
   await control('plan').click();await control('start').click();
   await expect(control('session-source')).toContainText('本地固定流程');
-  await control('cloud-voice').check();await control('voice-rate').selectOption('0.8');
+  await control('edit-step').fill('先看看手边的杯子，注意一下它的颜色。');
+  await control('save-step').click();
+  await control('voice-rate').selectOption('0.8');
   const step=await control('step-text').textContent();
   await control('speak').click();
   await expect(control('audio-status')).toHaveText('已播完，等待你决定下一步');
@@ -124,19 +126,23 @@ try {
   await expect(control('audio-status')).toHaveText('已切换为文字，当前步骤继续。');
   await control('skip').click();await expect(control('step-label')).toHaveText('第 2 / 3 步');
   await control('stop-voice').click();await expect(control('speak')).toHaveText('朗读这一段');
-  await control('cloud-voice').uncheck();
   await control('speak').click();
   await expect(control('audio-status')).toHaveText('正在播放中文引导配音');
   await expect.poll(async()=> (await state()).records[0].events.some(e=>e.type==='speech_requested' && e.mode==='recording')).toBe(true);
   await control('edit-step').fill('可以看看手边的书。它是什么颜色的？现在休息一会儿。');
   await control('save-step').click();
+  await page.locator('[data-view="settings"]').click();
+  await expect(control('voice-mode')).toHaveValue('gateway');
+  await control('voice-mode').selectOption('system');await control('save-settings').click();
+  await page.getByText('设置已保存。',{exact:true}).waitFor();
+  await page.locator('[data-view="home"]').click();
   const localChinese = await page.evaluate(()=>speechSynthesis.getVoices().some(v=>v.localService && /zh/i.test(v.lang)));
   await control('speak').click();
   if (localChinese) {
     await expect(control('audio-status')).toHaveText(/正在播放系统语音|已播完，等待你决定下一步/);
     await expect.poll(async()=> (await state()).records[0].events.some(e=>e.type==='speech_requested' && e.mode==='system')).toBe(true);
   } else {
-    await expect(control('audio-status')).toHaveText('未找到本机中文语音，当前步骤仍可阅读。');
+    await expect(control('audio-status')).toHaveText('未找到本机中文语音，当前文字仍可阅读。');
   }
   console.log(`System Chinese voice ${localChinese ? 'started playback' : 'unavailable; text fallback verified'}`);
   await stopAndReset();

@@ -1,5 +1,4 @@
 import {ACTIVITIES, MEDIA} from './core.js';
-import {bundledSpeech} from './audio.js';
 import {DEMO_CONTEXT, dialogueLines, dialogueResult, localDialogue} from './dialogue.js';
 
 const {opening, score:scorePrompt, helpful:helpPrompt} = dialogueLines;
@@ -10,7 +9,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   const transcript = $('dialogue-log');
   const input = $('dialogue-reply');
   let turns = [], situation = '', initialScore = null, pendingChoice = null, review = null;
-  let revision = 0, waiting = false, speechRevision = 0;
+  let revision = 0, waiting = false;
   let spoken = '';
 
   function log(role, text) {
@@ -29,7 +28,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
   }
 
   function silence() {
-    speechRevision++;
     api.cancelDialogueSpeech();
     voice.stop('');
   }
@@ -37,16 +35,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
   async function read(text) {
     silence();
     if (!$('dialogue-read').checked || panel.hidden || $('home').hidden) return;
-    const current = speechRevision;
     spoken = text;
-    try {
-      await voice.speak(text, {cloud:!bundledSpeech(text) && settings().cloud && $('dialogue-cloud-voice').checked, rate:0.96});
-    } catch {
-      if (current === speechRevision && !panel.hidden) {
-        $('dialogue-voice-status').textContent = '云端朗读失败，改用本机语音。';
-        await voice.speak(text,{rate:0.96}).catch(()=>{});
-      }
-    }
+    await voice.speak(text, {mode:settings().voiceMode,rate:0.96});
   }
 
   function say(text, readText = text) {
@@ -64,7 +54,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
     if (demo) {
       $('dialogue-demo-label').textContent = `模拟上游摘要 · ${DEMO_CONTEXT.emotion}。${DEMO_CONTEXT.situation}${DEMO_CONTEXT.need}。`;
     }
-    $('dialogue-cloud-voice').disabled = !settings().cloud;
     if (state().record?.endedAt) startReview();
     else if (state().record?.status === 'running') say('你可以说说这一步怎么样，或者告诉我想怎么调整。');
     else say(demo ? dialogueLines.demo : opening);
@@ -301,7 +290,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
     $('dialogue-replay').disabled = !$('dialogue-read').checked;
     if (!$('dialogue-read').checked) silence();
   };
-  $('dialogue-cloud-voice').onchange = silence;
   $('dialogue-replay').onclick = ()=>{if (spoken) void read(spoken);};
   return {interrupt, silence, startReview, resetReview:()=>{review=null;}};
 }

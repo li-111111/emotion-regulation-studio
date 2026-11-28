@@ -23,6 +23,7 @@ const needs = {
 };
 const player=new AudioPlayer(text=>{$('audio-status').textContent=text;});
 const dialogueVoice = new AudioPlayer(text=>{$('dialogue-voice-status').textContent=text;}, api.dialogueSpeech, active=>player.setDucked(active));
+const sampleVoice = new AudioPlayer(text=>{$('voice-sample-status').textContent=text;}, api.dialogueSpeech);
 speechSynthesis.getVoices();
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
 function safe(handler) { return async (...args)=>{try{await handler(...args);}catch(e){notice(e.message || '操作失败，请重试');}}; }
@@ -60,6 +61,10 @@ on('adopt-observation','click',()=>{if(observation && !busy){adoptedObservation=
 on('dismiss-observation','click',clearObservation);
 function show(view) {
   if (view !== 'home') dialogue?.interrupt();
+  if (view !== 'settings' && !$('settings').hidden) {
+    api.cancelDialogueSpeech();
+    sampleVoice.stop('');
+  }
   if (view !== 'home' && session?.record.status === 'ready' && session.record.activity === 'break') player.stop();
   document.querySelectorAll('.view').forEach(e=>e.hidden=e.id!==view);
   document.querySelectorAll('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===view));
@@ -163,7 +168,7 @@ function settingsUI(){
   $('gateway').value=data.settings.gateway;$('cloud').checked=data.settings.cloud;$('persist').checked=data.settings.persist;
   $('token').placeholder=data.settings.hasToken?'已有加密令牌，留空保留':'没有令牌';
   $('mode-badge').textContent=data.settings.cloud?'云端规划已启用':'本地固定流程';
-  $('dialogue-cloud-voice').disabled = !data.settings.cloud;
+  $('voice-mode').value = data.settings.voiceMode;
   updatePlanningCaption();
   updateSceneHint();
 }
@@ -175,9 +180,21 @@ function updatePlanningCaption() {
   $('privacy-caption').textContent = planInfo + (data.settings.persist ? '记录保存在本机。' : '记录仅在本次使用中保留。');
 }
 on('guidance-source','change',updatePlanningCaption);
+on('voice-mode','change',()=>{
+  api.cancelDialogueSpeech();
+  sampleVoice.stop('保存后试听选定的音色。');
+});
+on('voice-sample','click',()=>{
+  if ($('voice-mode').value !== data.settings.voiceMode) {
+    $('voice-sample-status').textContent = '请先保存语音设置。';
+    return;
+  }
+  api.cancelDialogueSpeech();
+  return sampleVoice.speak('好呀，咱们先缓一缓。你想从哪一步开始？',{mode:data.settings.voiceMode,rate:0.96});
+});
 on('save-settings','click',async()=>{
-  invalidate();renderSelection();$('cancel-plan').hidden=true;
-  data.settings=await api.configure({gateway:$('gateway').value,token:$('token').value,clearToken:$('clear-token').checked,cloud:$('cloud').checked,persist:$('persist').checked});
+  invalidate();sampleVoice.stop('');renderSelection();$('cancel-plan').hidden=true;
+  data.settings=await api.configure({gateway:$('gateway').value,token:$('token').value,clearToken:$('clear-token').checked,cloud:$('cloud').checked,persist:$('persist').checked,voiceMode:$('voice-mode').value});
   $('token').value='';$('clear-token').checked=false;settingsUI();renderSession();notice('设置已保存。');
 });
 function context(){
@@ -246,7 +263,6 @@ async function preparePlan(forceLocal=false, dialogueOptions=null){
     if(c.activity==='organizer')session.record.workbench={facts:'',thought:'',perspective:'',perspectiveChoice:null,action:''};
     if (forceLocal) session.record.offlineMode = true;
     textOnly = false;spokenVersion = null;
-    $('cloud-voice').checked = false;
     if(previousActivity){session.record.previousId=previousActivity.id;session.record.rootId=previousActivity.rootId;previousActivity=null;}
     $('setup').hidden=true;$('session').hidden=false;$('assessment').hidden=true;
     $('media').value=session.record.plan.mediaId; renderSession();await save();return session;
@@ -439,7 +455,6 @@ function renderVoiceControls() {
   $('stop-voice').textContent=textOnly?'恢复语音':'只看文字';
   $('stop-voice').setAttribute('aria-pressed',String(textOnly));
   $('speak').textContent=spokenVersion===session?.record.version?'重听这一段':'朗读这一段';
-  $('cloud-voice').disabled=!data.settings.cloud;
 }
 on('speak','click',async()=>{
   const current=session;
@@ -447,22 +462,14 @@ on('speak','click',async()=>{
   const token=current.token();
   stopSpeech();
   const attempt=voiceAttempt;
-  const cloud=data.settings.cloud && $('cloud-voice').checked;
   const rate=Number($('voice-rate').value);
   notice('');
-  try {
-    const started = await player.speak(current.record.plan.steps[current.record.index].text,{cloud,rate});
-    if (!started || session!==current || !current.matches(token) || attempt!==voiceAttempt) return;
-    spokenVersion=current.record.version;
-    renderVoiceControls();
-    current.event('speech_requested',{mode:cloud?'cloud':started==='recording'?'recording':'system',rate,index:current.record.index});
-    await save();
-  } catch (error) {
-    if (session!==current || !current.matches(token) || attempt!==voiceAttempt) return;
-    if (!cloud) throw error;
-    $('cloud-voice').checked=false;
-    notice('云端语音暂不可用。可以点击朗读使用本机中文语音，也可以继续看文字。');
-  }
+  const mode = await player.speak(current.record.plan.steps[current.record.index].text,{mode:data.settings.voiceMode,rate});
+  if (!mode || session!==current || !current.matches(token) || attempt!==voiceAttempt) return;
+  spokenVersion=current.record.version;
+  renderVoiceControls();
+  current.event('speech_requested',{mode,rate,index:current.record.index});
+  await save();
 });
 on('stop-voice','click',async()=>{
   textOnly=!textOnly;
@@ -473,7 +480,6 @@ on('stop-voice','click',async()=>{
     await save();
   }
 });
-on('cloud-voice','change',()=>stopSpeech('已选择语音来源，点击朗读后生效。'));
 function reset(){
   const handoff=pendingTaskAction;
   if (handoff && session) previousActivity={id:session.record.id,rootId:session.record.rootId||session.record.id};

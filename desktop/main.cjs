@@ -3,7 +3,12 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 if (process.env.STUDIO_TEST_DATA) app.setPath('userData', path.resolve(process.env.STUDIO_TEST_DATA));
 let state, window, pending = new Map(), queue = Promise.resolve();
-const defaults = () => ({records: [], memories: [], settings: {gateway: 'http://127.0.0.1:8787', token: '', cloud: false, persist: false}});
+const voiceModes = ['local','gateway','system'];
+const localVoiceUrl = 'http://127.0.0.1:8801/v1/audio/speech';
+const localVoiceStyle = 'Use a warm Mandarin speaking voice as if talking gently to a close friend. Ask with light curiosity, pause briefly, and end softly.';
+const defaults = () => ({records: [], memories: [], settings: {
+  gateway: 'http://127.0.0.1:8787', token: '', cloud: false, persist: false, voiceMode: 'local'
+}});
 const dataPath = () => path.join(app.getPath('userData'), 'studio.json');
 function visible() { return {...state, settings: {...state.settings, token: '', hasToken: !!state.settings.token}}; }
 function persist() {
@@ -39,9 +44,54 @@ function cancelRequests(route) {
     if (!route || pendingRoute === route) controller.abort();
   }
 }
+
+async function speech(payload, scope) {
+  const {text} = payload ?? {};
+  if (typeof text !== 'string' || !text.trim() || text.length > 500) throw Error('语音文本无效');
+  if (state.settings.voiceMode === 'gateway') return remote('/speech', {text}, scope);
+  if (state.settings.voiceMode !== 'local') throw Error('当前使用系统语音');
+
+  const controller = new AbortController();
+  pending.set(controller, scope);
+  const timeout = setTimeout(()=>controller.abort(), 25000);
+  try {
+    const response = await fetch(localVoiceUrl,{
+      method:'POST', redirect:'error', signal:controller.signal,
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'qwen3-tts-customvoice', voice:'serena', language:'zh',
+        input:text, instructions:localVoiceStyle, response_format:'mp3'
+      })
+    });
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) {
+      controller.abort();
+      throw Error('本机 Serena 返回了无效音频');
+    }
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of response.body) {
+      bytes += chunk.length;
+      if (bytes > 8000000) {
+        controller.abort();
+        throw Error('本机语音响应过大');
+      }
+      chunks.push(chunk);
+    }
+    if (!bytes) throw Error('本机语音响应为空');
+    return {audio:Buffer.concat(chunks).toString('base64'),mime:'audio/mpeg'};
+  } finally {
+    clearTimeout(timeout);
+    pending.delete(controller);
+  }
+}
+
 app.whenReady().then(async () => {
   state = defaults();
-  try { state = {...state, ...JSON.parse(await fs.readFile(dataPath(), 'utf8'))}; }
+  try {
+    const saved = JSON.parse(await fs.readFile(dataPath(), 'utf8'));
+    state = {...state, ...saved, settings:{...state.settings, ...saved.settings}};
+    if (!voiceModes.includes(state.settings.voiceMode)) state.settings.voiceMode = 'local';
+  }
   catch (e) { if (e.code !== 'ENOENT') dialog.showErrorBox('记录读取失败', '原文件已保留。请先备份用户目录中的 studio.json。应用将退出，避免覆盖。'); if (e.code !== 'ENOENT') return app.quit(); }
   // 未结束活动恢复为中止，不自动播放或把关闭应用视为完成。
   for (const r of state.records) if (['ready','running'].includes(r.status)) { delete r.suspendedAt; r.status='cancelled'; r.endedAt=new Date().toISOString(); r.version++; r.events.push({at:r.endedAt,type:'interrupted_by_exit'}); }
@@ -52,6 +102,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('configure', async (_, settings) => {
     const next = {...state.settings, gateway: String(settings.gateway || '').trim(), cloud: settings.cloud === true, persist: settings.persist === true};
+    if (voiceModes.includes(settings.voiceMode)) next.voiceMode = settings.voiceMode;
     if (settings.token) {
       if (!safeStorage.isEncryptionAvailable()) throw Error('系统凭据加密不可用');
       next.token = safeStorage.encryptString(settings.token).toString('base64');
@@ -60,11 +111,11 @@ app.whenReady().then(async () => {
     state.settings = next; await persist(); return visible().settings;
   });
   ipcMain.handle('plan', (_, payload) => remote('/plan', payload));
-  ipcMain.handle('speech', (_, payload) => remote('/speech', payload));
+  ipcMain.handle('speech', (_, payload) => speech(payload, '/speech'));
   ipcMain.handle('memory', (_, payload) => remote('/memory', payload));
   ipcMain.handle('organize', (_, payload) => remote('/organize', payload));
   ipcMain.handle('dialogue', (_, payload) => remote('/dialogue', payload));
-  ipcMain.handle('dialogue-speech', (_, payload) => remote('/speech', payload, 'dialogue-speech'));
+  ipcMain.handle('dialogue-speech', (_, payload) => speech(payload, 'dialogue-speech'));
   ipcMain.on('cancel', () => cancelRequests());
   ipcMain.on('cancel-speech', () => cancelRequests('/speech'));
   ipcMain.on('cancel-organize', () => cancelRequests('/organize'));
