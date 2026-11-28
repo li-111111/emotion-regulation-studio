@@ -1,0 +1,74 @@
+# 缓一步 0.4.0 项目交接
+
+交接日期为 2026-11-28。已核查的应用代码为 [3dc90d5](https://github.com/li-111111/emotion-regulation-studio/tree/3dc90d5cebc2b7f80dd6d9bcbdbdc092248843e1)。首次接手可以先运行桌面程序，按下表走完一个情景，再按负责的模块阅读代码和论文。
+
+## 项目现在能做什么
+
+「缓一步」是检测之后也能独立使用的 Windows 情绪调节助手。用户填写发生了什么、当前感受和希望达到的目标。启用云端后，规划网关向模型请求候选计划，桌面校验计划，等用户确认后执行。活动结束时用户可自评，30 分钟后可在应用内复测。云端和本地保存分别由用户开启。
+
+| 已实现的入口 | 可直接用于交接演示的虚构情景 | 队友应看到什么 |
+| --- | --- | --- |
+| 主方案 · 任务拆解陪练 | 「明天交实验报告，我一直改格式，结果分析还没开始。」目标是开始一小步。 | 查看计划、确认开始；在云端模式反馈「这一步太大，只想先找到一张图」，查看修订后的任务卡。已完成或跳过的步骤保留。即时反馈问是否更容易开始，稍后复测问后来是否开始。 |
+| 主方案 · 声音休息 | 「调试了一个小时，现在只想安静三分钟。」目标是减少打扰。 | 明确要求安静时得到本地安静休息卡。若另选环境声，可先试听 5 秒，确认开始后再计时。用户可以关声或停止，结束后按选定目标反馈。 |
+| 主方案 · 简短语音引导 | 「快轮到我汇报，注意力一直跑到可能被问的问题上。」目标是把注意力带回眼前。 | 逐段查看或收听指引，重听、跳过或切到文字。复测问继续做事时能否把注意力带回来。 |
+| 首选备用方案 · 情绪整理工作台（已实现） | 「汇报时有一题没答上，老师让我补数据来源。我担心老师觉得我准备不足。」目标是理清这件事。 | 进入「整理一下这件事」，分别确认事实和担心。可自己写、请求两种其他理解、保留原想法或跳过。选定「找到该图的数据来源」后，可在复测后把该行动带入新一轮任务拆解，由用户再次确认开始。 |
+
+**检测系统的交接点是本地 JSON 文件。** 用户可手选原项目导出的会话或带有 `fusion_intervals` 的文件检测结果，核对声音和画面观察后决定是否采用。摘要留在本地，感受、目标仍由用户填写。接手时可用仓库自带的演示文件完整走一遍，无需摄像头、麦克风或原检测环境。当前范围也不含 QQ 接入。[演示 JSON](examples/detection-observation.demo.json) · [兼容的上游代码版本](https://github.com/dianxingaoshou/emotion-assistant/tree/8b434246ead9195a6791b426c74558dee2923562)
+
+## 换一台 Windows 电脑怎么运行
+
+1. 用有仓库读取权限的 GitHub 账号克隆工程，安装 Node.js 24 LTS。以下命令在 PowerShell 中执行。
+
+   ```powershell
+   git clone https://github.com/li-111111/emotion-regulation-studio.git
+   cd emotion-regulation-studio
+   npm.cmd ci
+   npm.cmd start
+   ```
+
+2. 首次演示可直接走本地流程。需要 DeepSeek 时，在项目目录执行 `Copy-Item .env.example .env`（首次配置），在本机编辑器内填写自己的 `MODEL_API_KEY`，核对 `MODEL_BASE_URL` 和 `MODEL_NAME`。交接版本联调用的模型标识为 `deepseek-flash`。在第二个终端执行 `npm.cmd run gateway` 并保持运行。在桌面「连接与隐私」填入 `http://127.0.0.1:8787`，勾选「允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商」，保存设置。网关令牌栏只在网关配置了 `GATEWAY_TOKEN` 时填写相同的令牌。
+3. 演示跨重启复测时，在「连接与隐私」单独勾选本机保存。复测入口在「记录与复测」。打包请执行 `npm.cmd run package:win`，生成的 `dist/缓一步 0.4.0.exe` 可供 Windows 离线体验。需要云端时仍需可访问的规划网关。构建目录、本机密钥、个人活动记录和测试档案均不随源码交接。[配置模板](.env.example) · [构建工作流](.github/workflows/ci.yml)
+
+## 接下来维护哪部分代码
+
+| 要定位的问题 | 从这里开始 |
+| --- | --- |
+| 计划、反馈后改计划、停止和过期响应 | [活动状态机](src/core.js) · [桌面交互](src/app.js) · [云端网关](gateway/server.js) |
+| 声音、朗读、某个活动该问哪道复测题 | [本地音频](src/audio.js) · [目标与复测题](src/goals.js) |
+| 工作台候选内容、分阶段校验、回退修改 | [工作台数据与校验](src/organizer.js) · [工作台界面](src/organizer-ui.js) · [网关的 /organize](gateway/server.js) |
+| 检测摘要、情境偏好、本地数据和授权 | [摘要解析](src/observation.js) · [偏好匹配](src/memory.js) · [Electron 主进程](desktop/main.cjs) |
+
+## 交接核查结果
+
+| 范围 | 证据与结果 |
+| --- | --- |
+| 本轮源码与网关 | `npm.cmd run check` 通过。`npm.cmd test` 共 23 项，全部通过。覆盖计划校验、停止与迟到响应、HTTP 权限、工作台分阶段校验及检测字段过滤。 |
+| 本轮 Windows 桌面 | 对 0.4.0 打包目录中的程序运行三组 Electron 端到端测试，全部通过。本机中文语音成功开始播放。覆盖活动反馈与复测、断网恢复、声音试听和重听、检测摘要采用、工作台回退和行动转交。[三组桌面测试命令](package.json) |
+| DeepSeek 文本联调 | 本轮复核同一功能版本的既有联调报告。7 次真实模型调用涵盖任务计划、反馈修订、偏好候选、简短引导，以及工作台的事实与想法摘要、其他理解和小行动。另 1 项「只想安静」按设计使用本地休息卡。可用自有密钥执行 `npm.cmd run test:live` 重现，会产生 API 用量。[虚构输入及断言](tests/live.e2e.js) |
+| 便携包识别 | 本机交接版本 `缓一步 0.4.0.exe` 的 SHA-256 为 `3776B32AD22C5F4A0EDCF55C381CAEF32CDF36B3E86028F859D3027713E739D4`，供核对同一文件。桌面自动化测试的入口是解包目录中的可执行程序。 |
+
+**仍待验证的两件事。** 云端语音合成需要另配 TTS 服务进行联调。真人使用后能否达到所选目标，也需要自愿试用数据。可以分别统计「后来是否开始了那一小步」「声音打扰有无减少」「能否区分事实和自己的理解」，单列跳过和未复测。当前验收使用虚构情景，验证范围是功能和数据流。
+
+## 论文与项目的对应关系
+
+接手主方案可先读 Nahum-Shani 等，理解何时调整活动及观察什么结果。负责工作台可先读 Sharma 等（CHI 2024），对照用户在每一步如何使用、改写或跳过模型建议。下表保留原文入口，便于写报告时核对。
+
+### 主方案
+
+| 论文 | 在项目中回答的问题 |
+| --- | --- |
+| Nahum-Shani 等（2018），*Just-in-Time Adaptive Interventions (JITAIs) in Mobile Health*，Annals of Behavioral Medicine。[论文](https://pubmed.ncbi.nlm.nih.gov/27663578/) | 何时调整支持、依据哪些信息、看什么短期结果？可对照需求确认、活动中反馈与目标复测。 |
+| Sui 等（2026），*TEA-Bench: A Systematic Benchmarking of Tool-enhanced Emotional Support Dialogue Agent*，ACL。[论文与 PDF](https://aclanthology.org/2026.acl-long.2152/) | 怎样评估会调用工具的情绪支持助手？可分别检查计划是否合适、桌面动作是否执行、结果是否准确反馈。 |
+| Amershi 等（2019），*Guidelines for Human-AI Interaction*，CHI。[论文](https://doi.org/10.1145/3290605.3300233) · [作者团队资料](https://www.microsoft.com/en-us/research/project/guidelines-for-human-ai-interaction/overview/) | 如何让用户纠正或退出？可对照编辑步骤、即时停止、云端失败后的恢复选项。 |
+| Adiasto 等（2022），*Music listening and stress recovery in healthy individuals*，PLOS ONE。[开放全文](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0270031) | 声音休息如何评估？该音乐聆听综述的总体效果未达显著，项目使用的合成环境声还需单独评估；可让用户选择安静并反馈被打扰程度。 |
+| Gollwitzer 与 Sheeran（2006），*Implementation Intentions and Goal Achievement*，Advances in Experimental Social Psychology。[作者机构页面及 PDF](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | 如何把意图变成可观察的小行动？可用「打开结果图时，先写下一句观察」说明动作与启动情境。 |
+
+### 首选备用方案 · 情绪整理工作台
+
+| 论文 | 在工作台中对应什么 |
+| --- | --- |
+| Sharma 等（2024），*Facilitating Self-Guided Mental Health Interventions Through Human-Language Model Interaction: A Case Study of Cognitive Restructuring*，CHI。[正式发表](https://doi.org/10.1145/3613904.3642761) · [开放全文](https://arxiv.org/abs/2310.15461) | 最贴近整体流程。重点阅读分阶段的自助整理、模型何时提供帮助，以及如何记录使用者的体验。 |
+| Sharma 等（2023），*Cognitive Reframing of Negative Thoughts through Human-Language Model Interaction*，ACL。[论文与 PDF](https://aclanthology.org/2023.acl-long.555/) | 对照「其他理解」候选，检查建议是否贴合具体事实、是否容易理解、是否保留了用户在意的问题。 |
+| Xiao 等（2024），*HealMe: Harnessing Cognitive Reframing in Large Language Models for Psychotherapy*，ACL。[论文与 PDF](https://aclanthology.org/2024.acl-long.93/) | 参考分步探索与重评内容的评估方式。项目的工作台用于日常事件整理，用户可以保留原想法。 |
+
+**检测侧背景另有 1 篇。** Yu 等（2020），*CH-SIMS: A Chinese Multimodal Sentiment Analysis Dataset with Fine-grained Annotation of Modality*，ACL。适合解释摘要为什么分开呈现文字、声音、画面等模态在原研究中的差异；本应用导入时保留声音、画面观察和已有分歧。该文的评估对象是情感识别。[论文与 PDF](https://aclanthology.org/2020.acl-main.343/)
