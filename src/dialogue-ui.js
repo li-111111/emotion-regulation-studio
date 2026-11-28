@@ -1,16 +1,16 @@
 import {ACTIVITIES, MEDIA} from './core.js';
 import {DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue} from './dialogue.js';
 
-const {opening, score:scorePrompt, helpful:helpPrompt} = dialogueLines;
+const {opening, helpful:helpPrompt} = dialogueLines;
 
 export function mountDialogue({api, settings, state, voice, command}) {
   const $ = id => document.getElementById(id);
   const panel = $('dialogue');
   const transcript = $('dialogue-log');
   const input = $('dialogue-reply');
-  let turns = [], situation = '', initialScore = null, pendingChoice = null, review = null;
+  let turns = [], situation = '', review = null;
   let preference = 'open', suggestedActivity = null, supporting = false;
-  let revision = 0, waiting = false;
+  let revision = 0, waiting = false, awaitingModel = false;
   let spoken = '';
 
   function log(role, text) {
@@ -70,8 +70,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
     preference = 'open';
     supporting = false;
     suggestedActivity = null;
-    initialScore = null;
-    pendingChoice = null;
     review = null;
     spoken = '';
     input.value = '';
@@ -83,6 +81,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   function interrupt() {
     revision++;
     waiting = false;
+    awaitingModel = false;
     api.cancelDialogue();
     silence();
     $('dialogue-status').textContent = '';
@@ -96,10 +95,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
   async function changeTopic(next) {
     situation = next;
     turns = [];
-    pendingChoice = null;
     review = null;
     suggestedActivity = null;
-    initialScore = null;
     preference = 'open';
     supporting = false;
     $('dialogue-demo-label').hidden = true;
@@ -126,15 +123,9 @@ export function mountDialogue({api, settings, state, voice, command}) {
       stepReply(record);
       return;
     }
-    if (initialScore == null && record?.context.pre != null) initialScore = record.context.pre;
-    if (initialScore == null) {
-      pendingChoice = result;
-      say(scorePrompt);
-      return;
-    }
-    pendingChoice = null;
     const confirmation = await command('launch',{
-      activity,mediaId,pre:initialScore,situation:result.taskGoal ? [situation,result.taskGoal].filter(Boolean).join('。') : situation || '想试试' + ACTIVITIES[activity].title,
+      activity,mediaId:mediaId ?? (activity === 'break' ? 'piano' : undefined),
+      situation:result.taskGoal ? [situation,result.taskGoal].filter(Boolean).join('。') : situation || '想试试' + ACTIVITIES[activity].title,
       isCurrent:()=>token === revision && !panel.hidden
     });
     if (token !== revision) return;
@@ -159,7 +150,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
   async function handle(result, text, token) {
     switch (result.action) {
       case 'support':
-        pendingChoice = null;
         supporting = true;
         say(result.reply);
         return;
@@ -175,10 +165,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
           review.post = result.value;
           review.phase = 'review_help';
           say(helpPrompt);
-        } else {
-          initialScore = result.value;
-          if (pendingChoice) await choose(pendingChoice, token);
-          else say(opening);
         }
         return;
       case 'answer':
@@ -198,7 +184,6 @@ export function mountDialogue({api, settings, state, voice, command}) {
         return;
       }
       case 'stop':
-        pendingChoice = null;
         suggestedActivity = null;
         review = null;
         await command('stop');
@@ -249,12 +234,12 @@ export function mountDialogue({api, settings, state, voice, command}) {
   }
 
   function currentPhase() {
-    return review?.phase ?? (state().record?.status === 'running' ? 'running' : pendingChoice ? 'score' : 'choose');
+    return review?.phase ?? (state().record?.status === 'running' ? 'running' : 'choose');
   }
 
   function fallback(phase) {
     return {
-      choose:'你可以慢慢说。我先听听，是什么让你觉得为难？', score:scorePrompt, running:'你可以接着说说刚才的感受。想调整当前活动时，直接告诉我就好。',
+      choose:'你可以慢慢说。我先听听，是什么让你觉得为难？', running:'你可以接着说说刚才的感受。想调整当前活动时，直接告诉我就好。',
       review_score:'可以直接回一个零到十的分数，或说跳过。',
       review_help:helpPrompt, review_goal:state().goalQuestion || '也可以说跳过。'
     }[phase];
@@ -268,12 +253,14 @@ export function mountDialogue({api, settings, state, voice, command}) {
     const topicChange = explicitTopicChange(text);
     const requestedPreference = dialoguePreference(topicChange ?? text);
     let result = localDialogue(text, currentPhase(), state().record?.activity);
-    if (waiting && topicChange === null && requestedPreference !== 'listen' && !['stop','mute'].includes(result?.action)) {
+    const interruptForMusic = awaitingModel && result?.action === 'choose' && result.activity === 'break';
+    if (waiting && !interruptForMusic && topicChange === null && requestedPreference !== 'listen' && !['stop','mute'].includes(result?.action)) {
       $('dialogue-status').textContent = '正在处理上一句。可以回复「停一下」立即停止。';
       return;
     }
     const token = ++revision;
     if (waiting) api.cancelDialogue();
+    awaitingModel = false;
     waiting = true;
     input.value = '';
     silence();
@@ -281,11 +268,10 @@ export function mountDialogue({api, settings, state, voice, command}) {
       if (topicChange !== null) {
         await changeTopic(topicChange);
         if (token !== revision) return;
-        result = null;
+        result = localDialogue(topicChange, currentPhase(), state().record?.activity);
       }
       if (requestedPreference) {
         preference = requestedPreference;
-        pendingChoice = null;
         suggestedActivity = null;
       }
       const phase = currentPhase();
@@ -309,7 +295,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
       }
       const speculative = /^(?:如果|假如|比如|例如|要是|他说|她说)|[“「『"]/u.test(text);
       const newText = topicChange ?? text;
-      if (!result && newText && settings().cloud && ['choose','score','running'].includes(phase)) {
+      if (!result && newText && settings().cloud && ['choose','running'].includes(phase)) {
+        awaitingModel = true;
         $('dialogue-status').textContent = '正在理解你的回复…';
         const request = {text:newText,phase,activity:record?.activity ?? null,situation,preference,
           step:record?.plan.steps[record.index]?.text ?? '',recent};
@@ -320,6 +307,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
           if (token === revision) $('dialogue-status').textContent = '云端对话暂不可用，你可以接着聊或使用手动操作。';
         }
         if (token !== revision || state().record !== record || record?.version !== recordVersion || state().revision !== manualRevision) return;
+        awaitingModel = false;
         if (result?.topicChanged && topicChange === null) {
           await changeTopic(result.situation);
           if (token !== revision) return;
@@ -330,7 +318,9 @@ export function mountDialogue({api, settings, state, voice, command}) {
         if (result?.action === 'choose') {
           if (result.situation) situation = result.situation;
           suggestedActivity = result;
-          say(result.reply + ' 你想现在开始吗？也可以接着聊。');
+          const track = result.activity === 'break' && MEDIA.find(item=>item.id===(result.mediaId ?? 'piano'));
+          const activityName = track ? track.title.split(' · ')[0] : ACTIVITIES[result.activity].title;
+          say(`可以试试${activityName}。你想现在开始吗？`);
           return;
         }
       }
@@ -351,6 +341,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
     } finally {
       if (token === revision) {
         waiting = false;
+        awaitingModel = false;
         if ($('dialogue-status').textContent.startsWith('正在')) $('dialogue-status').textContent = '';
       }
     }

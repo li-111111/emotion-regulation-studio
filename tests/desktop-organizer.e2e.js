@@ -48,7 +48,7 @@ try {
   await page.screenshot({path:path.join(dir,'detection-review.png'),fullPage:true});
 
   await activity('organizer').click();
-  await $('situation').fill('今天汇报没答上来，我担心老师认为我没准备好。');await $('pre').selectOption('6');
+  await $('situation').fill('今天汇报没答上来，我担心老师认为我没准备好。');
   await $('plan').click();await $('start').click();
   await expect($('sound-controls')).toBeHidden();
   assert.equal(sent.length,0,'创建工作台不发云端请求');

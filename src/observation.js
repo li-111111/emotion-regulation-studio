@@ -1,6 +1,7 @@
 const DIRECTIONS = ['negative','neutral','positive','uncertain','missing'];
 const SOURCES = {session:'历史会话', file:'本地文件检测', demo:'模拟或演示数据'};
 const LABELS = {negative:'偏负向',neutral:'偏中性',positive:'偏正向',uncertain:'线索不明确',missing:'此段未提供可用线索'};
+const INTENSITY = {low:'低', moderate:'中', high:'高'};
 const isRange = ({t_start:start,t_end:end} = {}) => Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start;
 
 function direction(scores) {
@@ -20,7 +21,14 @@ export function normalizeObservation(input) {
     if (input.schemaVersion !== 1 || !Object.hasOwn(SOURCES,input.source) ||
       !isRange({t_start:input.start,t_end:input.end}) || !DIRECTIONS.includes(input.audio) || !DIRECTIONS.includes(input.visual) ||
       (input.combined != null && !DIRECTIONS.slice(0,4).includes(input.combined))) throw Error('检测摘要版本或字段无效');
-    return packet(input.source,input.start,input.end,input.audio,input.visual,input.combined ?? null,input.conflict===true);
+    const observation = packet(input.source,input.start,input.end,input.audio,input.visual,input.combined ?? null,input.conflict===true);
+    if (input.distressEstimate != null) {
+      const {level,confidence} = input.distressEstimate;
+      if (!Object.hasOwn(INTENSITY,level) || (confidence != null &&
+        (!Number.isFinite(confidence) || confidence < 0 || confidence > 1))) throw Error('上游困扰估计字段无效');
+      observation.distressEstimate = {level,...(confidence == null ? {} : {confidence})};
+    }
+    return observation;
   }
   if (input.schema_version === 1 && input.session && Array.isArray(input.observations)) {
     const rows = input.observations.filter(row => row && isRange(row));
@@ -56,5 +64,7 @@ export function observationText(observation) {
   const prefix = `${SOURCES[source]} · 源记录第 ${time(start)}–${time(end)} 秒`;
   const cues = `声音${LABELS[audio]}，画面${LABELS[visual]}。`;
   const note = conflict ? '两路线索有分歧。' : combined ? `综合观察：${LABELS[combined]}。` : '';
-  return `${prefix}。${cues}${note}`;
+  const estimate = observation.distressEstimate;
+  const intensity = estimate ? `上游估计困扰程度为${INTENSITY[estimate.level]}${estimate.confidence == null ? '' : `（模型置信度 ${Math.round(estimate.confidence * 100)}%）`}。` : '';
+  return `${prefix}。${cues}${note}${intensity}`;
 }

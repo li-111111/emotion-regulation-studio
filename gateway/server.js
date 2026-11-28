@@ -12,7 +12,7 @@ const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新�
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
 preference 表示用户现在想要什么，优先于 situation 和 recent 中用户过去说的「先别给建议」或助手过去答应只听的话。listen 时只听和回应。ideas 时只要用户已说清卡点，本轮直接给一项可选办法，不能把建议写成「能不能想个办法」之类的反问。如果用户说「想学画画但下班后赶不上课」，可建议看看有没有周末班或可回放的课；不要再问用户是不是来不及。只听到「很累」还不能判断卡点，先回应或问一个关键问题，别凭空规定运动时间或频率。situation 只写事件、用户的体验和目标，倾听或建议的偏好留在 preference。
 不要写通用鸡汤、自律说教，不替用户断定想法、感受或疲累原因，不诊断，不说明你代表真实亲友。
-只有需要知道一个关键事实时才 clarify。只有用户明确想试音乐、感官练习或处理一件有效目标明确的实际任务时才 choose。想休息、觉得运动重要或单纯问怎么办，仍用 support。选择 task_split 时 taskGoal 必须写用户亲口提出的具体结果。禁止把精神压力、体力疲惫、运动厌倦或价值冲突解释成需要拆步骤。音乐只从目录选择，明确安静用 quiet。仅在当事人要求调整当前实际任务步骤时使用 adjust。不要自行打分、代用户确认完成或宣称执行操作。
+只有需要知道一个关键事实时才 clarify。只有用户明确想试音乐、感官练习或处理一件有效目标明确的实际任务时才 choose。想休息、觉得运动重要或单纯问怎么办，仍用 support。选择 task_split 时 taskGoal 必须写用户亲口提出的具体结果。禁止把精神压力、体力疲惫、运动厌倦或价值冲突解释成需要拆步骤。音乐只从目录选择，明确安静用 quiet。仅在当事人要求调整当前实际任务步骤时使用 adjust。无需询问活动前困扰分数。不要自行打分、代用户确认完成或宣称执行操作。
 只输出 JSON { "action":"support|clarify|choose|adjust", "reply":"可直接朗读的自然中文", "situation":"用户确认的当前情境或空串", "topicChanged":false, "activity":"break|task_split|grounding 或 null", "mediaId":"音乐ID或null", "taskGoal":"明确的任务结果或空串" }。`;
 
 const ORGANIZER_PROMPTS = {
@@ -50,7 +50,7 @@ async function readBody(req) {
 export function validateRequest(body) {
   const c = body.context;
   if (!c || !ACTIVITIES[c.activity] || c.activity==='organizer') throw Error('活动无效');
-  rating(c.pre);
+  if (c.pre != null) rating(c.pre);
   if (!Number.isInteger(c.seconds) || c.seconds < 60 || c.seconds > 1800) throw Error('时长无效');
   for (const key of ['situation','tried','preference']) if (typeof c[key] !== 'string' || c[key].length > 2000) throw Error('情境字段无效');
   if (typeof body.feedback !== 'string' || body.feedback.length > 1000) throw Error('反馈无效');
@@ -64,7 +64,7 @@ export function validateRequest(body) {
     ? Math.max(0, Math.min(currentPlan.steps.length - 1, body.currentStep)) : 0;
   const stepOutcomes = body.stepOutcomes ?? [];
   if (!Array.isArray(stepOutcomes) || stepOutcomes.length > currentStep || stepOutcomes.some(value => !['completed','skipped'].includes(value))) throw Error('步骤记录无效');
-  return {context: {activity:c.activity,pre:c.pre,seconds:c.seconds,situation:c.situation,tried:c.tried,preference:c.preference, ...(goal ? {goal: goal.label} : {}), ...(scene ? {scene} : {})},
+  return {context: {activity:c.activity,...(c.pre != null ? {pre:c.pre} : {}),seconds:c.seconds,situation:c.situation,tried:c.tried,preference:c.preference, ...(goal ? {goal: goal.label} : {}), ...(scene ? {scene} : {})},
     feedback:body.feedback, memories:body.memories.map(m=>({text:m.text,date:m.date})),
     currentStep, currentPlan, stepOutcomes,
     stepsRemaining: MAX_PLAN_STEPS - (c.activity === 'task_split' ? currentStep : 0),

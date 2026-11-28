@@ -5,6 +5,15 @@ import {organizerRequest,organizerSuggestions} from '../src/organizer.js';
 import {createGateway} from '../gateway/server.js';
 
 const negative={negative:.6,neutral:.1,positive:.1,uncertain:.2};
+test('导入上游估计时保留程度和置信度的区别',()=>{
+  const summary = {kind:'regulation-observation',schemaVersion:1,source:'demo',start:0,end:10,audio:'negative',visual:'uncertain'};
+  const estimate = {level:'moderate',confidence:0.82};
+  const observed = normalizeObservation({...summary,distressEstimate:estimate});
+  assert.deepEqual(observed.distressEstimate,estimate);
+  assert.match(observationText(observed),/上游估计困扰程度为中（模型置信度 82%）/);
+  assert.equal(normalizeObservation(summary).distressEstimate,undefined);
+  assert.throws(()=>normalizeObservation({...summary,distressEstimate:{level:'moderate',confidence:8}}));
+});
 const row=(modality,t_start,t_end,extra={})=>({modality,t_start,t_end,quality:.8,valid:true,scores:negative,...extra});
 test('原检测会话只取最近窗口可用线索，忽略用户信息、转写与自评分',()=>{
   const packet=normalizeObservation({schema_version:1,session:{mode:'simulation'},user:{name:'个人资料'},utterances:[{text:'转写原文'}],self_reports:[{distress:8}],

@@ -10,7 +10,6 @@ export const DIALOGUE_ACTIVITIES = ['break', 'task_split', 'grounding'];
 export const dialogueLines = {
   opening: '你可以先说说发生了什么。想聊聊，或者需要我帮忙，都可以。',
   demo: '刚才的模拟摘要提到，实验报告还没写完。你现在想聊些什么？',
-  score: '开始前，想请你给现在的困扰程度打个分。零分是完全不困扰，十分是非常困扰。',
   review: '这轮到这里。现在的困扰程度是零到十分中的几分？也可以说跳过。',
   helpful: '这次有帮助、没什么变化，还是更不舒服？还不确定也可以。'
 };
@@ -53,7 +52,7 @@ export function localDialogue(text, phase, activity) {
   const phrase = normalize(text);
   if (stopFeedbackReason(phrase) || /^(?:不想聊了|先不做了|先别开始|暂时不用|不用了)$/u.test(phrase)) return act('stop');
   if (/^(?:请|帮我)?(?:先)?(?:关(?:掉|闭)?|停(?:掉|止)?|不要再?放)(?:一下)?(?:音乐|声音|背景音乐)(?:吧)?$/u.test(phrase)) return act('mute');
-  if (phase === 'score' || phase === 'review_score') {
+  if (phase === 'review_score') {
     const match = phrase.match(/^(?:现在|我选|大概|差不多)?\s*(10|[0-9]|[零〇一二两三四五六七八九十])\s*(?:分(?:左右)?|左右|吧)?$/u);
     if (match) {
       const number = match[1].replace('〇','零').replace('两','二');
@@ -83,13 +82,16 @@ export function localDialogue(text, phase, activity) {
     if (activity === 'grounding' && /^(?:我)?(?:准备好了|好了|继续|下一步)(?:\s*,?\s*(?:继续|下一步))?$/u.test(phrase)) return act('next');
     if (activity === 'task_split' && /^(?:这一步|这步|步骤)?(?:还是)?(?:太大了?|太难了?|太复杂了?|再小一点|拆小一点|再具体一点|少说一点)$/u.test(phrase)) return act('adjust');
   }
-  const want = /^(?:那|好[，,]?)?(?:我)?(?:现在)?(?:想|要|可以|能不能|请|帮我|咱们|我们)?(?:先|换成|改成|改播|一起|就)*\s*/u;
+  const want = /^(?:那|好[，,]?)?(?:我)?(?:现在)?(?:想|要|可以|能不能|请|咱们|我们)?(?:给我|帮我)?(?:先|一起|就)*\s*/u;
   const request = phrase.replace(want, '');
   if (/(?:不想|不要|不需要|先别|别再|没有|不确定)|(?:还是|或者|也许|吗)$/u.test(request)) return null;
   const trackId = Object.keys(trackMatchers).find(id=>trackMatchers[id].test(request));
-  const asksForMusic = /^(?:听|放|播|换)(?:会儿|一会儿|一下|一首|点|个)?(?:.*(?:音乐|曲)(?:听)?|一首)?$/u.test(request)
-    || (trackId && /^(?:听|放|播|换|来点)/u.test(request));
-  if (asksForMusic || /^(?:声音休息|音乐休息|安静休息|安静坐一会儿)$/u.test(request)) {
+  // 只把整句明确的点播交给播放器，复述、比较和评价曲目的话留给对话。
+  const musicRequest = trackId ? request.replace(new RegExp(trackMatchers[trackId].source, 'gi'), '♪') : request;
+  const asksForMusic = /^(?:来|听听?|放|播放|播|换成?|改成|改播|打开)(?:一?点(?:儿)?|一?首|一?段|一?些|一?曲|一?会儿?|一下|个)?(?:♪的?)*(?:纯音乐|背景音乐|音乐|钢琴曲|乐曲|曲子|歌|曲)?(?:听一听|听听|听一下)?(?:吧|呀|好吗)?$/u.test(musicRequest)
+    && (Boolean(trackId) || /音乐|曲子|乐曲|一首|换首/u.test(request));
+  const dictatedMusic = /^来电音乐(?:听听|听一听)(?:吧)?$/u.test(request);
+  if (asksForMusic || dictatedMusic || /^(?:声音休息|音乐休息|安静休息|安静坐一会儿)$/u.test(request)) {
     const mediaId = /^安静/u.test(request) ? 'quiet' : trackId;
     return act('choose', {activity:'break', mediaId});
   }

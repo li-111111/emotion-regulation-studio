@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGateway,modelOptions} from '../gateway/server.js';
+import {createGateway,modelOptions,validateRequest} from '../gateway/server.js';
 import {localPlan} from '../src/core.js';
 const context={activity:'task_split',pre:6,seconds:180,situation:'测试情境',tried:'',preference:''};
 const payload={context,feedback:'',memories:[],currentPlan:null};
+test('没有活动前自评时省略模型输入，显式零分保留',()=>{
+  const planContext = pre => validateRequest({...payload,context:{...context,pre}}).context;
+  assert.equal(Object.hasOwn(planContext(null),'pre'),false);
+  assert.equal(Object.hasOwn(planContext(undefined),'pre'),false);
+  assert.equal(planContext(0).pre,0);
+  assert.throws(()=>planContext(-1));
+});
 test('DeepSeek 短计划关闭思考，其他供应商不附加专用参数',()=>{
   assert.deepEqual(modelOptions({}),{model:'deepseek-flash',thinking:{type:'disabled'}});
   assert.deepEqual(modelOptions({MODEL_BASE_URL:'https://example.com/v1',MODEL_NAME:'custom'}),{model:'custom'});

@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue} from '../src/dialogue.js';
 
+test('明确点播在本机执行，讨论或拒绝音乐时不触发播放',()=>{
+  for (const [text,mediaId] of [['来点音乐听一听',undefined],['给我放点音乐吧',undefined],
+    ['来电音乐听听',undefined],['放首欢快的','carefree'],['换成舒缓的钢琴曲','piano'],['安静休息','quiet']]) {
+    assert.deepEqual(localDialogue(text,'choose'),{action:'choose',activity:'break',mediaId});
+  }
+  for (const text of ['先别放音乐','如果放首欢快的会怎么样','他说「来点音乐听一听」','听钢琴和写作业哪个更好','放音乐还是做注意力练习','听我说']) {
+    assert.equal(localDialogue(text,'choose'),null);
+  }
+});
+
 test('本地对话区分选曲、停止、完成和不确定的表达',()=>{
   assert.deepEqual(localDialogue('我想先听点欢快的','running','task_split'),
     {action:'choose',activity:'break',mediaId:'carefree'});

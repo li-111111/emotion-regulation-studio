@@ -16,7 +16,9 @@ const server = createGateway({MODEL_API_KEY:'test'}, async (_url,options)=>{
   if (request.phase) {
     dialogueCalls++;
     if (request.text === '等等，我还需要想一下') await new Promise(resolve=>{pendingReply=resolve;});
-    const response = request.situation.includes('健身') ? {
+    const response = request.text === '我想歇一会儿，你有什么提议' ? {
+      action:'choose',activity:'break',mediaId:'guitar',reply:'听会儿吉他怎么样？',situation:'考前想歇一会儿'
+    } : request.situation.includes('健身') ? {
       action:'support',reply:request.preference==='listen' ? '健身这件事确实让你很累。你可以继续说。'
         : '你挺看重健身，但每次都练一小时也会累。可以先看看是不是原来的安排太费力。',
       situation:'健身很累，但也觉得它重要。'
@@ -44,6 +46,16 @@ try {
     await id('dialogue-reply').press('Enter');
   };
   const latest = ()=>page.locator('#dialogue-log .assistant').last();
+  // 未配置云端、未导入检测结果、未填自评时也能直接点播。
+  await id('dialogue-open').click();
+  await id('dialogue-read').uncheck();
+  await answer('来点音乐听一听');
+  await expect(id('audio-status')).toHaveText('正在播放纯音乐');
+  await expect(latest()).toContainText('舒缓钢琴');
+  assert.equal((await records())[0].context.pre,null);
+  await answer('停一下');
+  await expect(latest()).toContainText('已停止');
+  await id('dialogue-close').click();
   await page.locator('[data-view="settings"]').click();
   await id('gateway').fill('http://127.0.0.1:'+server.address().port);
   await id('cloud').check();
@@ -51,21 +63,33 @@ try {
   await page.getByText('设置已保存。',{exact:true}).waitFor();
   await page.locator('[data-view="home"]').click();
 
+  await id('dialogue-open').click();
+  await answer('我想歇一会儿，你有什么提议');
+  await expect(latest()).toContainText('现在开始吗');
+  await expect(id('session')).toBeHidden();
+  const callsAtOffer = dialogueCalls;
+  await answer('可以');
+  await expect(id('audio-status')).toHaveText('正在播放纯音乐');
+  await expect(latest()).toContainText('温柔弦乐');
+  assert.equal(dialogueCalls,callsAtOffer);
+  await answer('停一下');
+  await expect(latest()).toContainText('已停止');
+  await id('dialogue-read').check();
+  await id('dialogue-close').click();
+
   await id('dialogue-demo').click();
   await expect(latest()).toContainText('报告还没写完');
   await expect(id('dialogue-voice-status')).toHaveText('正在播放对话配音');
   await id('dialogue-read').uncheck();
   await answer('我有点不知道怎么开始，手边的实验记录还缺一张图。');
   await expect(latest()).toContainText('先做一小步吗');
-  assert.equal(dialogueCalls,1);
+  assert.equal(dialogueCalls,callsAtOffer+1);
   await answer('我不是因为报告没写完，是刚才开会的事');
   await expect(latest()).toContainText(/按你刚才|先做一小步/);
   await answer('任务拆解');
-  await expect(latest()).toContainText('打个分');
-  await answer('六分');
   await expect(id('step-label')).toHaveText('第 1 / 3 步');
   const first = (await records())[0];
-  assert.equal(first.context.pre,6);
+  assert.equal(first.context.pre,null);
   assert.match(first.context.situation,/开会/);
   await answer('我完成了这一步');
   await expect(id('step-label')).toHaveText('第 2 / 3 步');
@@ -124,8 +148,6 @@ try {
 
   await id('dialogue-demo').click();
   await answer('任务拆解');
-  await expect(latest()).toContainText('打个分');
-  await answer('六分');
   await expect(id('step-label')).toHaveText('第 1 / 3 步');
   await answer('我完成了这一步');
   await expect(id('step-label')).toHaveText('第 2 / 3 步');

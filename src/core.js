@@ -64,9 +64,9 @@ export function localPlan(context, feedback = '', currentPlan = null, currentSte
 }
 export class Session {
   constructor(context, plan, source = 'local') {
-    rating(context.pre);
+    const pre = context.pre == null ? null : rating(context.pre);
     if (context.goalId && !goalFor(context.activity, context.goalId)) throw Error('调节目标与活动不匹配');
-    this.record = {id: crypto.randomUUID(), createdAt: new Date().toISOString(), context: structuredClone(context),
+    this.record = {id: crypto.randomUUID(), createdAt: new Date().toISOString(), context: {...structuredClone(context), pre},
       activity: context.activity, source, status: 'ready', version: 1, plan: validatePlan(plan, context.activity),
       index: 0, stepOutcomes: [], events: [], post: null, helpfulness: null, goalOutcome: null, followup: null, elapsed: 0};
     this.commands = new Set();

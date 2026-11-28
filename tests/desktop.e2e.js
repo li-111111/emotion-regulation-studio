@@ -28,7 +28,7 @@ try{
   assert.equal((await page.evaluate(()=>window.desktop.load())).records.length,0);
   await page.locator('[data-need="undecided"]').click();await page.locator('#use-suggestion').click();
   await expect(page.locator('#goal')).toHaveValue('recover');
-  await page.locator('#pre').selectOption('5');await page.locator('#plan').click();
+  await expect(page.locator('#pre')).toHaveValue('');await page.locator('#plan').click();
   await expect(page.locator('#plan-list')).toContainText('安静休息');
   await page.locator('#stop').click();await page.locator('#skip-assessment').click();
   await page.locator('[data-activity="unsure"]').click();
@@ -49,13 +49,13 @@ try{
   await expect(page.locator('#goal-question')).toContainText('开始下一小步');
   await page.locator('#goal-result').selectOption('some');
   await page.locator('#note').fill('写报告时希望减少语音提示');await page.locator('#save-assessment').click();
-  await expect(page.locator('#history-list')).toContainText('6 → 0');
+  await expect(page.locator('#history-list')).toContainText('活动前自评 6 → 活动后自评 0');
   await expect(page.locator('#history-list')).toContainText('即时目标反馈 · 有一点改善');
   await page.locator('[data-view="memory"]').click();await page.getByRole('button',{name:'确认这条偏好'}).click();
   await page.getByRole('button',{name:'保存修改'}).waitFor();
   assert.match(await page.locator('#memory-list').innerText(),/已确认/);
   await instance.close();page=await launch();
-  await page.locator('[data-view="history"]').click();assert.match(await page.locator('#history-list').innerText(),/6 → 0/);
+  await page.locator('[data-view="history"]').click();assert.match(await page.locator('#history-list').innerText(),/活动前自评 6 → 活动后自评 0/);
   await page.getByLabel('后来，你开始做那一小步了吗？').selectOption('no');
   await page.getByLabel('稍后困扰度').selectOption('2');await page.getByLabel('稍后帮助程度').selectOption('same');await page.getByRole('button',{name:'提交复测'}).click();
   await page.getByText('稍后自评：2 / 10 · 已更新原活动').waitFor();

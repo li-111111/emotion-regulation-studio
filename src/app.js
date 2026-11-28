@@ -200,10 +200,10 @@ on('save-settings','click',async()=>{
 });
 function context(){
   if(!goalFor(selected, $('goal').value))throw Error('请先确认活动和本次目标');
-  if(!$('pre').value)throw Error('请先选择当前困扰程度');
   const situation = $('situation').value.trim() || (acceptedNeed ? `当前选择：${needs[acceptedNeed].label}` : '');
   if(!situation)throw Error('请简单说说当前情况，或写下你希望获得的帮助');
-  return {activity:selected,goalId:$('goal').value,sceneId:resolveScene($('scene').value, situation),quietStart:acceptedNeed==='undecided',situation,tried:$('tried').value.trim(),preference:$('preference').value.trim(),seconds:Number($('duration').value),pre:Number($('pre').value)};
+  const pre = $('pre').value;
+  return {activity:selected,goalId:$('goal').value,sceneId:resolveScene($('scene').value, situation),quietStart:acceptedNeed==='undecided',situation,tried:$('tried').value.trim(),preference:$('preference').value.trim(),seconds:Number($('duration').value),pre:pre === '' ? null : Number(pre)};
 }
 class PlanningGatewayError extends Error {}
 
@@ -485,10 +485,11 @@ function reset(){
   const handoff=pendingTaskAction;
   if (handoff && session) previousActivity={id:session.record.id,rootId:session.record.rootId||session.record.id};
   pendingTaskAction=null;
+  $('pre').value='';
   dialogue?.resetReview();
   invalidate();session=null;$('feedback').value='';$('scene').value='auto';$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;
   if (handoff) {
-    $('situation').value=handoff;$('tried').value='';$('preference').value='';$('pre').value='';
+    $('situation').value=handoff;$('tried').value='';$('preference').value='';
     chooseActivity('task_split');
   } else renderSelection();
   $('dialogue-demo').hidden = false;
@@ -529,9 +530,9 @@ function renderHistory(){
       if(draft.perspectiveChoice==='skipped')summary.append(element('p','已跳过其他表达。'));
       card.append(summary);
     }
-    card.append(element('div',`${r.context.pre} → ${r.post===null?'未填写':r.post}`,'scores'));
+    card.append(element('div',`活动前自评 ${r.context.pre ?? '未填写'} → 活动后自评 ${r.post ?? '未填写'}`,'scores'));
     const status = r.suspendedAt ? '已暂停' : ({ready:'待开始',running:'进行中',completed:'已结束',cancelled:'已中止'})[r.status];
-    card.append(element('p',`状态：${status} · ${(r.post===null?'没有后自评，不判断变化。':'本人自评变化，不代表因果效果。')}`,'muted'));
+    card.append(element('p',`状态：${status}`,'muted'));
     const goal = goalFor(r.activity, r.context.goalId);
     const scene = sceneLabel(r.context.sceneId);
     if (scene) card.append(element('p', `情境 · ${scene}`, 'muted'));
@@ -615,7 +616,7 @@ function renderMemory(){
     $('memory-list').append(card);
   }
 }
-async function launchFromDialogue({activity,mediaId,pre,situation,isCurrent}) {
+async function launchFromDialogue({activity,mediaId,situation,isCurrent}) {
   if (session?.record.status === 'running') {
     if (session.record.activity === 'task_split') {
       if (!await pauseTask(activity)) return;
@@ -631,7 +632,6 @@ async function launchFromDialogue({activity,mediaId,pre,situation,isCurrent}) {
   if (!isCurrent()) return;
   chooseActivity(activity);
   $('situation').value = situation;
-  $('pre').value = String(pre);
   if (activity === 'grounding') $('guidance-source').value = 'recorded';
   // 云端用于理解和任务规划。音乐目录与内置配音均在本机执行。
   const current = await preparePlan(activity !== 'task_split',{mediaId,isCurrent});
