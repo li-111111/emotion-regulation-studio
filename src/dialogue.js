@@ -8,8 +8,8 @@ export const DEMO_CONTEXT = Object.freeze({
 });
 export const DIALOGUE_ACTIVITIES = ['break', 'task_split', 'grounding'];
 export const dialogueLines = {
-  opening: '你想先听会儿音乐，还是一起把任务拆成一小步？如果脑子有点乱，也可以做一段简短引导。',
-  demo: '刚才的模拟摘要提到，实验报告还没写完。要是情况有出入，你可以告诉我。现在想听会儿音乐，拆个小步骤，还是做段引导？',
+  opening: '你可以先说说发生了什么。想聊聊，或者需要我帮忙，都可以。',
+  demo: '刚才的模拟摘要提到，实验报告还没写完。你现在想聊些什么？',
   score: '开始前，想请你给现在的困扰程度打个分。零分是完全不困扰，十分是非常困扰。',
   review: '这轮到这里。现在的困扰程度是零到十分中的几分？也可以说跳过。',
   helpful: '这次有帮助、没什么变化，还是更不舒服？还不确定也可以。'
@@ -24,6 +24,30 @@ const trackMatchers = {
   dream: /dream culture|梦幻|慢拍/i
 };
 const act = (action, fields = {}) => ({action, ...fields});
+const exampleOrQuote = /^(?:如果|假如|比如|例如|要是|他说|她说)|[“「『"]/u;
+const preferences = ['open','listen','ideas'];
+
+export function explicitTopicChange(text) {
+  const phrase = normalize(text);
+  if (exampleOrQuote.test(phrase)) return null;
+  const correction = phrase.match(/^(?:我?不是因为[^,。]+,\s*是|(?:不对|不是)[,]\s*|我的情况是)(.+)$/u);
+  if (correction) return correction[1].trim().slice(0,400);
+  const parts = phrase.split(/[,。；;\n]/u).map(part=>part.trim()).filter(Boolean);
+  const parksTopic = part => /^(?:(?:那就|我们|咱们)?先(?:把.{1,45}放(?:到)?一边|不(?:聊|谈|讨论).{1,45})|.{1,45}先(?:不管(?:了)?|不(?:聊|谈|说)(?:了)?|放(?:到)?一边(?:吧|了)?|搁(?:一下|一搁|着))|(?:我们|咱们)?换(?:个|一个)?话题)$/u.test(part);
+  if (!parts.some(parksTopic)) return null;
+  return parts.filter(part=>!parksTopic(part)).join('，').slice(0,400);
+}
+
+export function dialoguePreference(text) {
+  const phrase = normalize(text);
+  if (exampleOrQuote.test(phrase)) return null;
+  const parts = phrase.split(/[,。；;]/u).map(part=>part.trim()).reverse();
+  for (const part of parts) {
+    if (/(?:只想|就想|只是想)(?:跟你|和你)?(?:聊聊|说说|吐槽(?:一下)?|倾诉(?:一下)?)|(?:先别|不用|不要|不想要)(?:急着|再|给我|给)?(?:建议|办法|安排|分析)/u.test(part)) return 'listen';
+    if (/^(?:那[么就]?)?(?:现在)?(?:可以|请|能不能|能否|麻烦)?(?:帮我|一起)?(?:想个办法|想想办法|想想怎么|想办法|给(?:我)?(?:点|一点|些|一些)?建议|换个思路|给个思路)|(?:我该怎么办|你觉得怎么办)$/u.test(part)) return 'ideas';
+  }
+  return null;
+}
 
 export function localDialogue(text, phase, activity) {
   const phrase = normalize(text);
@@ -46,8 +70,8 @@ export function localDialogue(text, phase, activity) {
     return null;
   }
 
-  if (/^(?:如果|假如|比如|例如|要是|他说|她说)|[“「『"]/u.test(phrase)) return null;
-  if (/^(?:我)?(?:想|要)?(?:接着|继续|回去|回到)(?:做|写)?(?:刚才|之前|原来)(?:的)?(?:任务|报告|那一步)(?:吧|了)?$/u.test(phrase)) return act('resume');
+  if (exampleOrQuote.test(phrase)) return null;
+  if (/^(?:我)?(?:想|要)?(?:接着|继续|回去|回到)(?:做|写)?(?:刚才|之前|原来)(?:的)?(?:任务|(?:实验)?报告|那一步)(?:吧|了)?$/u.test(phrase)) return act('resume',{taskHint:phrase.includes('报告')?'报告':''});
   if (phase === 'running') {
     if (activity === 'task_split' && /^(?:我想|请|先)*暂停(?:一下|任务|这一步)?(?:吧)?$/u.test(phrase)) return act('pause');
     if (/^(?:请|我想)?(?:先)?(?:小声|轻一点|调低(?:音量)?|低一点|声音小一点|音量小一点)(?:一点|吧)?$/u.test(phrase)) return act('volume_down');
@@ -83,27 +107,43 @@ export function dialogueRequest(raw) {
   if (!phases.includes(raw?.phase)) throw Error('对话阶段无效');
   if (raw.activity != null && !DIALOGUE_ACTIVITIES.includes(raw.activity)) throw Error('对话活动无效');
   if (!Array.isArray(raw.recent) || raw.recent.length > 6) throw Error('对话轮次过多');
+  const preference = raw.preference ?? 'open';
+  if (!preferences.includes(preference)) throw Error('对话偏好无效');
   const text = textField(raw.text, 1000);
   if (!text) throw Error('请回复一句话');
-  return {phase:raw.phase, activity:raw.activity ?? null, text,
-    situation:textField(raw.situation ?? '', 1000), step:textField(raw.step ?? '', 500),
-    recent:raw.recent.map(row=>{
+  const recent = raw.recent.map(row=>{
       if (!['assistant','user'].includes(row?.role)) throw Error('对话角色无效');
       return {role:row.role,text:textField(row.text,1000)};
-    }),
+  });
+  return {phase:raw.phase, activity:raw.activity ?? null, text, preference,
+    situation:textField(raw.situation ?? '', 1000), step:textField(raw.step ?? '', 500),
+    recent:preference === 'ideas' ? recent.filter(row=>
+      row.role === 'user' ? dialoguePreference(row.text) !== 'listen' : !/(?:我|咱们)(?:先)?不给建议|只听你说/u.test(row.text)) : recent,
     music:MEDIA.filter(item=>item.file).map(({id,title})=>({id,title}))};
 }
 
 export function dialogueResult(raw, input) {
   const reply = textField(raw?.reply, 240);
   const situation = textField(raw.situation ?? '', 400);
-  if (!['clarify','choose','adjust'].includes(raw.action)) throw Error('对话动作无效');
+  const topicChanged = raw.topicChanged ?? false;
+  if (typeof topicChanged !== 'boolean' || (topicChanged && !situation)) throw Error('新话题信息无效');
+  if (!['support','clarify','choose','adjust'].includes(raw.action)) throw Error('对话动作无效');
   if (!reply) throw Error('回复为空');
+  if (['choose','adjust'].includes(raw.action) && (topicChanged || input.preference === 'listen')) {
+    return act('clarify',{reply:topicChanged ? '好，我们换到刚才说的这件事。你想从哪儿聊起？' : '好，你可以慢慢说。我在听。',situation,topicChanged});
+  }
+  if (['choose','adjust'].includes(raw.action) && input.text && dialoguePreference(input.text) === 'ideas') {
+    return act('support',{reply,situation,topicChanged});
+  }
   if (raw.action === 'choose') {
     if (input.phase.startsWith('review_') || !DIALOGUE_ACTIVITIES.includes(raw.activity)) throw Error('当前无法切换活动');
     if (raw.mediaId != null && (raw.activity !== 'break' || !MEDIA.some(media=>media.id === raw.mediaId))) throw Error('曲目无效');
-    return act('choose',{activity:raw.activity,mediaId:raw.mediaId ?? undefined,situation,reply});
+    const taskGoal = textField(raw.taskGoal ?? '', 120);
+    if (raw.activity === 'task_split' && !taskGoal) {
+      return act('clarify',{reply:'你最想先弄清什么，或者解决哪一件具体的事？',situation,topicChanged});
+    }
+    return act('choose',{activity:raw.activity,mediaId:raw.mediaId ?? undefined,situation,reply,topicChanged,taskGoal});
   }
   if (raw.action === 'adjust' && (input.phase !== 'running' || input.activity !== 'task_split')) throw Error('当前无法调整步骤');
-  return act(raw.action,{reply,situation});
+  return act(raw.action,{reply,situation,topicChanged});
 }

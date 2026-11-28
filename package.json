@@ -1,6 +1,6 @@
 {
   "name": "emotion-regulation-studio",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "独立桌面情绪调节助手：云端规划、本地执行",
   "type": "module",

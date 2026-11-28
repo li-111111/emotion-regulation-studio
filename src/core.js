@@ -45,9 +45,9 @@ export function localPlan(context, feedback = '', currentPlan = null, currentSte
   if (activity === 'task_split') {
     const smaller = /太大|小一点|缩小/.test(feedback);
     steps = [{title: smaller ? '只找到一个入口' : '确认一个具体卡点', text: smaller
-      ? '只打开与这件事有关的文件或页面。先不用修改，找到后由你确认完成。'
+      ? '挑一个最能推进目标的子问题，先确认需要什么信息或做哪项决定。'
       : '用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。'},
-    {title: '做一个可以检查的小动作', text: '从刚才的卡点选一个动作：找到一条报错、打开一张结果图，或写下一句疑问。你可以修改这张卡。'},
+    {title: '做一个可以检查的小动作', text: '选一个能直接推进这个卡点的动作。可以先核对一个关键信息，或写下你需要做的一个决定。'},
     {title: '看看下一步', text: '记录刚才做到了什么。你可以继续，也可以在这里结束，之后再处理剩下的部分。'}];
     if (currentPlan && /已经做过|已经完成/.test(feedback)) {
       const later = currentPlan.steps.slice(currentStep + 1);

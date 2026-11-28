@@ -12,7 +12,8 @@ let data=await api.load(), selected='task_split', session=null, request=0, busy=
 let suggestedNeed = null, acceptedNeed = null;
 let recovery = null, textOnly = false, spokenVersion = null, voiceAttempt = 0;
 let observation = null, adoptedObservation = false, observationRead = 0, pendingTaskAction = null;
-let dialogue, pausedTask = null;
+let dialogue;
+const pausedTasks = [];
 const activityChoices = {...ACTIVITIES, unsure: {title:'我还不确定', short:'先回答一个问题', icon:'?'}};
 const needs = {
   rest: {label:'先歇一歇', activity:'break', reason:'可以先留几分钟休息，手头的事暂时放一放。'},
@@ -288,7 +289,7 @@ function progressItems(record) {
 }
 function renderSession(){
   $('dialogue-demo').hidden = Boolean(session);
-  $('resume-paused').hidden = !pausedTask;
+  $('resume-paused').hidden = !pausedTasks.length;
   if(!session)return;const r=session.record, running=r.status==='running',ready=r.status==='ready', step=r.plan.steps[r.index];
   const organizing = r.activity==='organizer';
   $('session-source').textContent=organizing?'整理工作台':r.source==='cloud'?'云端 AI 计划':'本地固定流程 · 非 AI 生成';
@@ -491,7 +492,7 @@ function reset(){
     chooseActivity('task_split');
   } else renderSelection();
   $('dialogue-demo').hidden = false;
-  $('resume-paused').hidden = !pausedTask;
+  $('resume-paused').hidden = !pausedTasks.length;
   return Boolean(handoff);
 }
 async function saveAssessment({stay=false}={}){
@@ -576,7 +577,7 @@ function renderHistory(){
     for(const s of r.plan.steps)details.append(element('p',s.title+'：'+s.text));
     details.append(element('pre',JSON.stringify(r.events,null,2)));card.append(details);
     card.append(button('删除此记录及关联偏好',async()=>{if(!confirm('删除这条活动及关联偏好？此操作不可撤销。'))return;
-      if(session?.record.id===r.id || pausedTask?.record.id===r.id)throw Error('请先结束这项活动');data.records=data.records.filter(x=>x.id!==r.id);data.memories=data.memories.filter(x=>x.recordId!==r.id);await save();renderHistory();},'text-btn'));
+      if(session?.record.id===r.id || pausedTasks.some(task=>task.record.id===r.id))throw Error('请先结束这项活动');data.records=data.records.filter(x=>x.id!==r.id);data.memories=data.memories.filter(x=>x.recordId!==r.id);await save();renderHistory();},'text-btn'));
     $('history-list').append(card);
   }
 }
@@ -615,9 +616,6 @@ function renderMemory(){
   }
 }
 async function launchFromDialogue({activity,mediaId,pre,situation,isCurrent}) {
-  if (activity === 'task_split' && pausedTask) {
-    return await resumeTask() ? {} : null;
-  }
   if (session?.record.status === 'running') {
     if (session.record.activity === 'task_split') {
       if (!await pauseTask(activity)) return;
@@ -642,17 +640,13 @@ async function launchFromDialogue({activity,mediaId,pre,situation,isCurrent}) {
 
 async function pauseTask(nextActivity) {
   if (session?.record.activity !== 'task_split' || session.record.status !== 'running') return false;
-  if (pausedTask) {
-    notice('已有一项暂停的任务。结束当前任务后，可以继续之前那一项。');
-    return false;
-  }
   elapsed();
   invalidate();
   const {record} = session;
   record.suspendedAt = new Date().toISOString();
   record.version++;
   session.event(nextActivity ? 'paused_for_activity' : 'paused_by_user',nextActivity ? {activity:nextActivity} : {});
-  pausedTask = session;
+  pausedTasks.push(session);
   previousActivity = {id:record.id,rootId:record.rootId||record.id};
   const saving = save();
   reset();
@@ -660,17 +654,20 @@ async function pauseTask(nextActivity) {
   return true;
 }
 
-async function resumeTask() {
-  if (!pausedTask || (['ready','running'].includes(session?.record.status) && session.record.activity === 'task_split')) return false;
-  const task = pausedTask;
+async function resumeTask(hint = '') {
+  const task = pausedTasks.findLast(candidate=>!hint || candidate.record.context.situation.includes(hint));
+  if (!task) return false;
   invalidate();
-  if (session?.record.status === 'running' || session?.record.status === 'ready') {
+  if (session?.record.status === 'running' && session.record.activity === 'task_split') {
+    await pauseTask();
+  } else if (session?.record.status === 'running' || session?.record.status === 'ready') {
     await end('cancelled','resume_task',{review:false});
   }
   if (session?.record.endedAt) await skipAssessment();
-  if (pausedTask !== task || session) return false;
+  const index = pausedTasks.indexOf(task);
+  if (index < 0 || session) return false;
   session = task;
-  pausedTask = null;
+  pausedTasks.splice(index, 1);
   delete session.record.suspendedAt;
   session.record.version++;
   session.event('resumed_by_user');
@@ -689,7 +686,7 @@ async function resumeTask() {
 async function dialogueCommand(action, value) {
   switch (action) {
     case 'launch': return launchFromDialogue(value);
-    case 'resume': return resumeTask();
+    case 'resume': return resumeTask(value);
     case 'pause': return pauseTask();
     case 'music':
       $('media').value = value;

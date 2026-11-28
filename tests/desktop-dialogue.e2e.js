@@ -9,15 +9,22 @@ const directory = path.resolve('.local/dialogue-'+Date.now());
 await fs.mkdir(directory,{recursive:true});
 let pendingReply;
 let dialogueCalls = 0;
+let planCalls = 0;
+const supportCalls = [];
 const server = createGateway({MODEL_API_KEY:'test'}, async (_url,options)=>{
   const request = JSON.parse(JSON.parse(options.body).messages[1].content);
   if (request.phase) {
     dialogueCalls++;
     if (request.text === '等等，我还需要想一下') await new Promise(resolve=>{pendingReply=resolve;});
-    return Response.json({choices:[{message:{content:JSON.stringify({
-      action:'clarify',reply:'你想试试先做一小步吗？',situation:'实验记录需要补图。'
-    })}}]});
+    const response = request.situation.includes('健身') ? {
+      action:'support',reply:request.preference==='listen' ? '健身这件事确实让你很累。你可以继续说。'
+        : '你挺看重健身，但每次都练一小时也会累。可以先看看是不是原来的安排太费力。',
+      situation:'健身很累，但也觉得它重要。'
+    } : {action:'clarify',reply:'你想试试先做一小步吗？',situation:'实验记录需要补图。'};
+    if (response.action === 'support') supportCalls.push(request);
+    return Response.json({choices:[{message:{content:JSON.stringify(response)}}]});
   }
+  planCalls++;
   const plan = localPlan(request.context,request.feedback);
   return Response.json({choices:[{message:{content:JSON.stringify(plan)}}]});
 });
@@ -112,6 +119,43 @@ try {
   await expect(id('resume-paused')).toBeVisible();
   await id('resume-paused').click();
   await expect(id('step-text')).toHaveText(current);
+  await id('stop').click();
+  await id('skip-assessment').click();
+
+  await id('dialogue-demo').click();
+  await answer('任务拆解');
+  await expect(latest()).toContainText('打个分');
+  await answer('六分');
+  await expect(id('step-label')).toHaveText('第 1 / 3 步');
+  await answer('我完成了这一步');
+  await expect(id('step-label')).toHaveText('第 2 / 3 步');
+  const report = (await records())[0];
+  const plansBeforeChat = planCalls;
+  await answer('实验报告先不管了，我感觉健身好累，但是健身又很好，我该怎么办');
+  await expect(id('dialogue-topic')).toContainText('健身');
+  await expect(id('dialogue-topic')).not.toContainText('报告');
+  await expect(id('dialogue-demo-label')).toBeHidden();
+  await expect(latest()).toContainText('看重健身');
+  await expect(id('session')).toBeHidden();
+  assert.equal(supportCalls[0].text.includes('报告'),false);
+  assert.deepEqual(supportCalls[0].recent,[]);
+  assert.equal((await records()).find(item=>item.id===report.id).index,1);
+  assert.ok((await records()).find(item=>item.id===report.id).suspendedAt);
+  await answer('我只想聊聊，先别给建议');
+  await expect(latest()).toContainText('你可以继续说');
+  assert.equal(supportCalls.at(-1).preference,'listen');
+  await answer('每次其实最累的是练完之后还要赶地铁');
+  await expect.poll(()=>supportCalls.length).toBe(3);
+  assert.equal(supportCalls.at(-1).preference,'listen');
+  assert.equal(supportCalls.at(-1).recent.some(item=>item.text.includes('报告')),false);
+  await answer('帮我想个办法');
+  await expect(latest()).toContainText('原来的安排');
+  assert.equal(supportCalls.at(-1).preference,'ideas');
+  assert.equal(planCalls,plansBeforeChat);
+  await answer('回到刚才的实验报告');
+  await expect(latest()).toContainText('接着刚才');
+  assert.equal((await records()).find(item=>item.id===report.id).suspendedAt,undefined);
+  await expect(id('step-label')).toHaveText('第 2 / 3 步');
   console.log('PASS: cloud dialogue, corrected context, direct choice, task pause and resume, local music, bundled speech, text review, late response cancellation, manual resume');
 } catch (error) {
   if (page) {
