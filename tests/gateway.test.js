@@ -14,3 +14,19 @@ test('云端响应校验通过才交付计划，供应商密钥不返回客户�
 test('模型注入未知媒体和畸形JSON都失败关闭',async t=>{const url=await setup(t,{MODEL_API_KEY:'secret'},async()=>Response.json({choices:[{message:{content:JSON.stringify({...localPlan(context),mediaId:'bad'})}}]}));const r=await fetch(url+'/plan',{method:'POST',body:JSON.stringify(payload)});assert.equal(r.status,502);});
 test('偏好候选仅返回文本，不直接写入记录',async t=>{const url=await setup(t,{MODEL_API_KEY:'secret'},async()=>Response.json({choices:[{message:{content:JSON.stringify({text:'写报告时希望少说一点'})}}]}));const r=await fetch(url+'/memory',{method:'POST',body:JSON.stringify({activity:'task_split',situation:'写报告',feedback:'一直说话会分心'})});assert.equal(r.status,200);assert.deepEqual(await r.json(),{text:'写报告时希望少说一点'});});
 test('语音未配置时明确失败，不伪造播放结果',async t=>{const url=await setup(t);const r=await fetch(url+'/speech',{method:'POST',body:JSON.stringify({text:'看看身边'})});assert.equal(r.status,503);});
+
+test('网关对明确的安静休息直接返回纯休息卡，不依赖模型生成', async t => {
+  let providerCalls = 0;
+  const url = await setup(t, {MODEL_API_KEY:'test'}, async () => { providerCalls++; throw Error('Unexpected model call'); });
+  for (const [preference, feedback] of [['只要安静休息', ''], ['可以试试背景声', '请把声音关掉']]) {
+    const response = await fetch(url+'/plan', {method:'POST',body:JSON.stringify({
+      ...payload, context:{...context, activity:'break', preference}, feedback
+    })});
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.source, 'local');
+    assert.equal(body.plan.mediaId, 'quiet');
+    assert.equal(body.plan.steps.length, 1);
+  }
+  assert.equal(providerCalls, 0);
+});

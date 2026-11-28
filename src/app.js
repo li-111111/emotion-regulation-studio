@@ -1,4 +1,5 @@
 import {ACTIVITIES, MEDIA, Session, localPlan} from './core.js';
+import {quietRestPlan, stopFeedbackReason} from './activity-intent.js';
 import {AudioPlayer} from './audio.js';
 const $=id=>document.getElementById(id), api=window.desktop;
 let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
@@ -59,6 +60,8 @@ function context(){
 }
 function memories(activity){return data.memories.filter(m=>m.confirmed && m.activity===activity).slice(-3).map(m=>({text:m.text,date:m.date}));}
 async function plan(c,feedback='',currentPlan=null){
+  const quiet = quietRestPlan(c, feedback);
+  if (quiet) return {plan: quiet, source: 'local'};
   if(!data.settings.cloud)return {plan:localPlan(c,feedback),source:'local'};
   return api.plan({context:c,feedback,currentPlan,currentStep:session?.record.index || 0,memories:memories(c.activity)});
 }
@@ -84,13 +87,24 @@ function renderSession(){
   $('media-controls').hidden=!(running && r.activity==='break');
   $('voice-controls').hidden=!(running && r.activity==='grounding');
   $('sound-controls').hidden=!(running && r.activity!=='task_split');
-  $('edit-step').value=step.text;$('adjust').disabled=busy;
+  $('edit-step').value=step.text;updateFeedbackButton();updateTimer();
 }
+function updateFeedbackButton() {
+  const feedback = $('feedback').value;
+  const localControl = stopFeedbackReason(feedback) || (session && quietRestPlan(session.record.context, feedback));
+  $('adjust').disabled = busy && !localControl;
+}
+on('feedback','input',updateFeedbackButton);
 function elapsed(){if(session?.record.status==='running')session.record.elapsed=savedElapsed+Math.floor((Date.now()-startedAt)/1000);}
-setInterval(()=>{elapsed();if(session){const left=Math.max(0,session.record.context.seconds-session.record.elapsed);$('timer').textContent=left?`${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}`:'预留时间已到 · 由你决定结束';}updateDue();},1000);
+function updateTimer() {
+  if (!session) return;
+  const left = Math.max(0, session.record.context.seconds - session.record.elapsed);
+  $('timer').textContent = left ? `${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}` : '预留时间已到 · 由你决定结束';
+}
+setInterval(()=>{elapsed();updateTimer();updateDue();},1000);
 on('start','click',async()=>{session.start();startedAt=Date.now();savedElapsed=0;renderSession();await save();if(session.record.activity==='break')await playMedia();});
 function invalidate(){request++;busy=false;api.cancel();player.stop();}
-async function end(status,reason){if(!session)return;elapsed();invalidate();session.finish(status,reason);$('session').hidden=true;$('assessment').hidden=false;$('post').value='';$('helpfulness').value='';$('note').value='';$('followup').checked=false;await save();}
+async function end(status,reason){if(!session)return;elapsed();invalidate();session.finish(status,reason);notice(status==='cancelled'?'活动已停止。':'');$('session').hidden=true;$('assessment').hidden=false;$('post').value='';$('helpfulness').value='';$('note').value='';$('followup').checked=false;await save();}
 on('stop','click',()=>end('cancelled','user_stop'));
 on('uncomfortable','click',()=>end('cancelled','uncomfortable'));
 on('finish','click',()=>end('completed','user_finished'));
@@ -98,26 +112,47 @@ async function advance(completed){elapsed();invalidate();session.next(completed)
 on('next','click',()=>advance(true));on('skip','click',()=>advance(false));
 async function adjust(feedback){
   if(!session || session.record.status!=='running' || !feedback.trim())return;
-  if(/^(?:我|这个活动让我|练习让我)?(?:停止|停一下|结束|不舒服|很不舒服|不想做了)[。！!\s]*$/.test(feedback.trim())){await end('cancelled','feedback_stop');return;}
-  if(busy)return;
+  const stopReason = stopFeedbackReason(feedback);
+  if (stopReason) {
+    session.event('user_feedback', {text: feedback});
+    await end('cancelled', stopReason);
+    return;
+  }
+  const quiet = quietRestPlan(session.record.context, feedback);
+  if (quiet) invalidate();
+  else if (busy) return;
   player.stop();const current=session, token=current.token(), seq=++request;busy=true;renderSession();
   current.event('user_feedback',{text:feedback});notice('正在根据你的反馈调整…');
   try{const result=await plan(current.record.context,feedback,current.record.plan);
     if(seq!==request || session!==current)return;
-    if(current.revise(result.plan,token,crypto.randomUUID())){current.record.source=result.source;notice('计划已调整，请确认当前步骤。');renderSession();await save();
-      if(current.record.activity==='break'){$('media').value=current.record.plan.mediaId;await playMedia();}}
+    if(current.revise(result.plan,token,crypto.randomUUID())){current.record.source=result.source;notice('计划已调整，请确认当前步骤。');renderSession();
+      await save();
+      if(seq!==request || session!==current)return;
+      if(current.record.activity==='break'){
+        $('media').value=current.record.plan.mediaId;
+        await playMedia();
+      }}
   }catch(e){if(seq===request)throw e;}finally{if(seq===request){busy=false;renderSession();}}
 }
 on('adjust','click',()=>adjust($('feedback').value));
 document.querySelectorAll('[data-feedback]').forEach(b=>b.onclick=safe(()=>adjust(b.dataset.feedback)));
 on('save-step','click',async()=>{const text=$('edit-step').value.trim();if(!text)throw Error('请先填写步骤');invalidate();const s=session.record.plan.steps[session.record.index];s.text=text;session.record.version++;session.event('step_edited_by_user',{index:session.record.index,text});renderSession();await save();});
 on('switch','click',async()=>{previousActivity={id:session.record.id,rootId:session.record.rootId || session.record.id};await end('cancelled','switch');notice('已停止并记录上一项活动。可以填写本次反馈，再选择另一种活动；两条记录将建立关联。');});
-async function playMedia(){if(session?.record.status!=='running')return;const mediaId=$('media').value;await player.play(mediaId);session.record.plan.mediaId=mediaId;session.event('media_played',{mediaId});await save();}
+async function playMedia(){
+  const current = session;
+  if (current?.record.status !== 'running') return;
+  const token = current.token(), mediaId = $('media').value;
+  await player.play(mediaId);
+  if (session !== current || !current.matches(token)) return;
+  current.record.plan.mediaId = mediaId;
+  current.event('media_played', {mediaId});
+  await save();
+}
 on('play-media','click',playMedia);on('stop-media','click',async()=>{player.stop();session.event('media_stopped');await save();});
 on('volume','input',()=>player.setVolume(Number($('volume').value)/100));
 on('speak','click',async()=>{const current=session,token=current.token();try{await player.speak(current.record.plan.steps[current.record.index].text,$('cloud-voice').checked);if(current.matches(token)){current.event('speech_requested');await save();}}catch(e){if(current.matches(token))throw e;}});
 on('stop-voice','click',()=>{player.stop();api.cancel();});
-function reset(){invalidate();session=null;$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;renderSelection();}
+function reset(){invalidate();session=null;$('feedback').value='';$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;renderSelection();}
 on('save-assessment','click',async()=>{
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');

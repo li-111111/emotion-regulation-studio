@@ -1,4 +1,4 @@
-// 显式执行才调用真实模型（约5次）；不在 npm test 或 CI 中自动运行。
+// 显式执行才调用真实模型（约4次）；不在 npm test 或 CI 中自动运行。
 // 只使用下方虚构情境，测试档案与用户真实记录隔离；不输出密钥。
 import {_electron as electron, expect} from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -53,7 +53,7 @@ try {
   await page.locator('#post').selectOption('5');await page.locator('#helpfulness').selectOption('helpful');await page.locator('#save-assessment').click();
   await page.locator('#history .record').waitFor();saved=await page.evaluate(()=>window.desktop.load());
   assert.equal(saved.records[0].post,5);assert.equal(saved.memories[0].confirmed,false);
-  // 另外两种入口通过同一个真实网关验证计划结构与限定资源。
+  // 验证安静休息走固定卡，感官注意走真实模型。
   for(const [activity,situation,preference] of [
     ['break','虚构测试：实验卡住，想休息三分钟。','不想听声音，只要安静休息。'],
     ['grounding','虚构测试：汇报前有点紧张，想把注意力带回现在。','保持睁眼，提示简短。']]){
@@ -61,8 +61,10 @@ try {
       body:JSON.stringify({context:{...context,activity,situation,preference,tried:'',seconds:180},feedback:'',memories:[]}),signal:AbortSignal.timeout(45000)});
     assert.equal(response.status,200,`${activity} HTTP ${response.status}`);
     const body=await response.json();validatePlan(body.plan,activity);
-    if(activity==='break')assert.equal(body.plan.mediaId,'quiet');
-    record('real_'+activity,start,{plan:body.plan});
+    if(activity==='break'){
+      assert.equal(body.source,'local');assert.equal(body.plan.mediaId,'quiet');assert.equal(body.plan.steps.length,1);
+    } else assert.equal(body.source,'cloud');
+    record(activity==='break'?'local_quiet_rest':'real_grounding',start,{plan:body.plan});
   }
   report.status='passed';
 } catch(error) {

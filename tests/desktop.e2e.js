@@ -39,19 +39,41 @@ try{
   await page.locator('#media').selectOption('brown');await page.locator('#play-media').click();await page.getByText('环境声正在播放',{exact:true}).waitFor();
   await page.locator('#stop').click();assert.equal(await page.locator('#session').isVisible(),false);await page.locator('#skip-assessment').click();
   // 通过真实本地HTTP模拟供应商，验证云端计划及停止与迟到响应竞态。
-  let delay=false;
+  let delay=false, planRequests=0;
   server=createGateway({MODEL_API_KEY:'test'},async(_url,opts)=>{
     const input=JSON.parse(JSON.parse(opts.body).messages[1].content);
-    if(delay)await new Promise(r=>setTimeout(r,500));
+    if(delay)await new Promise(r=>setTimeout(r,1500));
     return Response.json({choices:[{message:{content:JSON.stringify(localPlan(input.context,input.feedback))}}]});
-  });await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  });
+  server.on('request', req=>{if(req.method==='POST' && req.url==='/plan')planRequests++;});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
   await page.locator('[data-view="settings"]').click();await page.locator('#gateway').fill(`http://127.0.0.1:${server.address().port}`);await page.locator('#cloud').check();await page.locator('#save-settings').click();
   await page.locator('[data-view="home"]').click();await page.locator('[data-activity="grounding"]').click();await page.locator('#plan').click();await page.locator('#start').click();
   assert.equal(await page.locator('#session-source').textContent(),'云端 AI 计划');
-  delay=true;await page.locator('#feedback').fill('少说一点');await page.locator('#adjust').click();await page.locator('#stop').click();
-  await page.waitForTimeout(800);assert.equal(await page.locator('#assessment').isVisible(),true);assert.equal(await page.locator('#session').isVisible(),false);
+  delay=true;await page.locator('#feedback').fill('少说一点');await page.locator('#adjust').click();
+  await expect.poll(()=>planRequests).toBe(2);
+  await page.locator('#feedback').fill('这个声音让我不舒服，请停下');await page.locator('#adjust').click();
+  await expect(page.locator('#assessment')).toBeVisible({timeout:1000});
+  await expect(page.locator('#notice')).toHaveText('活动已停止。');
+  await page.waitForTimeout(1600);assert.equal(await page.locator('#session').isVisible(),false);
+  assert.equal(planRequests,2,'停止指令不得发往网关');
   const stored=await page.evaluate(()=>window.desktop.load());assert.equal(stored.records[0].status,'cancelled');
+  assert.equal(stored.records[0].events.find(e=>e.type==='cancelled').reason, 'uncomfortable');
   assert.equal(stored.records[0].events.some(e=>e.type==='plan_revised'),false);
+  // 云端已开启时，明确要求只休息仍直接生成一张安静卡。
+  delay=false;
+  await page.locator('#skip-assessment').click();await page.locator('[data-activity="break"]').click();
+  await page.locator('#situation').fill('写完实验很累。只要安静休息。');
+  await page.locator('#plan').click();await page.locator('#start').click();
+  await expect(page.locator('#step-label')).toHaveText('第 1 / 1 步');
+  await expect(page.locator('#audio-status')).toHaveText('安静休息中');
+  await page.locator('#media').selectOption('brown');await page.locator('#play-media').click();
+  await expect(page.locator('#audio-status')).toHaveText('环境声正在播放');
+  await page.locator('#feedback').fill('请把声音关掉，我只想安静休息');await page.locator('#adjust').click();
+  await expect(page.locator('#audio-status')).toHaveText('安静休息中');
+  await expect(page.locator('#feedback-box')).toBeVisible();
+  assert.equal(planRequests,2,'安静休息和关声音指令不得发往网关');
+  await page.locator('#stop').click();
   // 撤销保存许可后磁盘不留内容。
   await page.locator('#skip-assessment').click();await page.locator('[data-view="settings"]').click();await page.locator('#persist').uncheck();await page.locator('#save-settings').click();
   await expect.poll(async()=> (await page.evaluate(()=>window.desktop.load())).settings.persist).toBe(false);
