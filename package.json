@@ -9,6 +9,7 @@
     "start": "electron .",
     "test": "node --test tests/*.test.js",
     "test:desktop": "node tests/desktop.e2e.js",
+    "test:live": "node --env-file=.env tests/live.e2e.js",
     "gateway": "node --env-file-if-exists=.env gateway/server.js",
     "check": "node --check src/core.js && node --check src/app.js && node --check desktop/main.cjs && node --check gateway/server.js",
     "package:win": "electron-builder --win portable"

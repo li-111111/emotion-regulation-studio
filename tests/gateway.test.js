@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGateway} from '../gateway/server.js';
+import {createGateway,modelOptions} from '../gateway/server.js';
 import {localPlan} from '../src/core.js';
 const context={activity:'task_split',pre:6,seconds:180,situation:'测试情境',tried:'',preference:''};
 const payload={context,feedback:'',memories:[],currentPlan:null};
+test('DeepSeek 短计划关闭思考，其他供应商不附加专用参数',()=>{
+  assert.deepEqual(modelOptions({}),{model:'deepseek-flash',thinking:{type:'disabled'}});
+  assert.deepEqual(modelOptions({MODEL_BASE_URL:'https://example.com/v1',MODEL_NAME:'custom'}),{model:'custom'});
+});
 async function setup(t,env={},fetcher){const server=createGateway(env,fetcher);await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));return `http://127.0.0.1:${server.address().port}`;}
 test('真实HTTP网关校验令牌、来源与模型配置',async t=>{const url=await setup(t,{GATEWAY_TOKEN:'test'});let r=await fetch(url+'/plan',{method:'POST',body:JSON.stringify(payload)});assert.equal(r.status,401);r=await fetch(url+'/plan',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify(payload)});assert.equal(r.status,503);r=await fetch(url+'/plan',{method:'POST',headers:{Authorization:'Bearer test',Origin:'https://other.test'},body:JSON.stringify(payload)});assert.equal(r.status,403);});
 test('云端响应校验通过才交付计划，供应商密钥不返回客户端',async t=>{let sent;const url=await setup(t,{MODEL_API_KEY:'secret'},async(_u,opts)=>{sent=JSON.parse(opts.body);return Response.json({choices:[{message:{content:JSON.stringify(localPlan(context))}}]});});const r=await fetch(url+'/plan',{method:'POST',body:JSON.stringify(payload)});assert.equal(r.status,200);const body=await r.json();assert.equal(body.source,'cloud');assert.equal(JSON.stringify(body).includes('secret'),false);assert.equal(JSON.parse(sent.messages[1].content).context.situation,'测试情境');});

@@ -1,4 +1,4 @@
-import { _electron as electron } from '@playwright/test';
+import { _electron as electron, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -54,7 +54,7 @@ try{
   assert.equal(stored.records[0].events.some(e=>e.type==='plan_revised'),false);
   // 撤销保存许可后磁盘不留内容。
   await page.locator('#skip-assessment').click();await page.locator('[data-view="settings"]').click();await page.locator('#persist').uncheck();await page.locator('#save-settings').click();
-  await page.waitForFunction(async()=>!(await window.desktop.load()).settings.persist);
+  await expect.poll(async()=> (await page.evaluate(()=>window.desktop.load())).settings.persist).toBe(false);
   const disk=JSON.parse(await fs.readFile(path.join(dir,'studio.json'),'utf8'));assert.equal(disk.records.length,0);assert.equal(disk.memories.length,0);
   assert.deepEqual(errors,[]);console.log('PASS: desktop workflow, zero rating, memory, restart, followup, audio, cloud routing, stale response rejection, consent revocation');
 }finally{if(instance)await instance.close();if(server)await new Promise(r=>server.close(r));}
