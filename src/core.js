@@ -1,0 +1,85 @@
+export const ACTIVITIES = {
+  task_split: {title: '任务拆解陪练', short: '找到能开始的一小步', icon: '↗'},
+  break: {title: '声音休息', short: '给自己留一点安静', icon: '≈'},
+  grounding: {title: '简短语音引导', short: '把注意力带回此刻', icon: '◎'}
+};
+// 程序合成的环境声，无第三方音乐版权依赖；不声称为自然录音。
+export const MEDIA = [
+  {id: 'quiet', title: '安静休息', description: '无声音'},
+  {id: 'brown', title: '柔和低频声', description: '程序合成、低沉、无人声'},
+  {id: 'pink', title: '轻柔沙沙声', description: '程序合成、均匀、无人声'},
+  {id: 'waves', title: '缓慢起伏声', description: '程序合成、缓慢起伏、无人声'}
+];
+export function rating(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 10) throw Error('请填写 0–10 的自评');
+  return value;
+}
+export function validatePlan(raw, activity) {
+  if (!raw || raw.activity !== activity || !ACTIVITIES[activity]) throw Error('计划的活动类型不匹配');
+  if (!Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 5) throw Error('计划需要 1–5 个步骤');
+  for (const step of raw.steps) {
+    if (typeof step.title !== 'string' || !step.title.trim() || step.title.length > 80 ||
+        typeof step.text !== 'string' || !step.text.trim() || step.text.length > 500) throw Error('计划步骤格式无效');
+  }
+  if (typeof raw.reason !== 'string' || raw.reason.length > 300) throw Error('计划理由格式无效');
+  if (!MEDIA.some(m => m.id === raw.mediaId)) throw Error('计划包含未知音频');
+  return {activity, reason: raw.reason, mediaId: raw.mediaId,
+    steps: raw.steps.map(s => ({title: s.title, text: s.text}))};
+}
+export function localPlan(context, feedback = '') {
+  const {activity, situation} = context;
+  let steps;
+  if (activity === 'task_split') {
+    const smaller = /太大|小一点|缩小/.test(feedback);
+    steps = [{title: smaller ? '只找到一个入口' : '确认一个具体卡点', text: smaller
+      ? '只打开与这件事有关的文件或页面。先不用修改，找到后由你确认完成。'
+      : '用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。'},
+    {title: '做一个可以检查的小动作', text: '从刚才的卡点选一个动作：找到一条报错、打开一张结果图，或写下一句疑问。你可以修改这张卡。'},
+    {title: '看看下一步', text: '记录刚才做到了什么。你可以继续，也可以在这里结束，之后再处理剩下的部分。'}];
+  } else if (activity === 'grounding') {
+    steps = [{title: '看看身边', text: '如果愿意，看看身边一件物品，留意它的颜色或形状。保持睁眼就可以。准备好后再点下一步。'},
+    {title: '感受接触', text: '留意脚与地面，或身体与椅子的接触。选择一种舒适的感觉，也可以跳过。'},
+    {title: '回到此刻', text: '看一看现在的环境，按自己的节奏决定接下来做什么。不需要马上感觉好起来。'}];
+  } else steps = [{title: '留一点休息时间', text: '暂时放下手头任务，选择舒服的姿势。声音可以随时切换或关闭，时间到了也由你决定何时结束。'}];
+  if (/少说|太啰嗦/.test(feedback)) steps = steps.map(s => ({...s, text: s.text.split('。')[0] + '。'}));
+  return {activity, mediaId: 'quiet', reason: '本地固定流程，不代表大模型理解或生成。' + (situation ? '可以直接修改步骤内容。' : ''), steps};
+}
+export class Session {
+  constructor(context, plan, source = 'local') {
+    rating(context.pre);
+    this.record = {id: crypto.randomUUID(), createdAt: new Date().toISOString(), context: structuredClone(context),
+      activity: context.activity, source, status: 'ready', version: 1, plan: validatePlan(plan, context.activity),
+      index: 0, events: [], post: null, helpfulness: null, followup: null, elapsed: 0};
+    this.commands = new Set();
+  }
+  event(type, data = {}) { this.record.events.push({at: new Date().toISOString(), type, ...data}); }
+  start() { if (this.record.status !== 'ready') throw Error('活动已开始或结束'); this.record.status = 'running'; this.event('started'); }
+  token() { return {id: this.record.id, version: this.record.version}; }
+  matches(token) { return this.record.status === 'running' && token.id === this.record.id && token.version === this.record.version; }
+  revise(plan, token, commandId) {
+    if (!this.matches(token) || this.commands.has(commandId)) return false;
+    const validated = validatePlan(plan, this.record.activity);
+    this.commands.add(commandId); this.record.plan = validated; this.record.index = 0;
+    this.record.version++; this.event('plan_revised', {plan: validated}); return true;
+  }
+  next(completed = false) {
+    if (this.record.status !== 'running') return false;
+    this.event(completed ? 'step_completed_by_user' : 'step_skipped', {index: this.record.index});
+    this.record.version++;
+    if (this.record.index < this.record.plan.steps.length - 1) this.record.index++;
+    else this.finish('completed');
+    return true;
+  }
+  finish(status = 'cancelled', reason = 'user') {
+    if (!['ready', 'running'].includes(this.record.status)) return;
+    this.record.status = status; this.record.version++; this.event(status, {reason});
+    this.record.endedAt = new Date().toISOString();
+  }
+  assess(post, helpfulness, followupMinutes = 0) {
+    if (!['completed', 'cancelled'].includes(this.record.status)) throw Error('请先结束活动');
+    if (!['helpful','same','worse','unsure'].includes(helpfulness)) throw Error('请选择帮助程度');
+    this.record.post = rating(post); this.record.helpfulness = helpfulness;
+    if (followupMinutes) this.record.followup = {status: 'pending', dueAt: new Date(Date.now()+followupMinutes*60000).toISOString()};
+    this.event('assessment', {post, helpfulness});
+  }
+}
