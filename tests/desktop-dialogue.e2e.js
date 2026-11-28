@@ -68,7 +68,7 @@ try {
   await expect(latest()).toContainText('现在开始吗');
   await expect(id('session')).toBeHidden();
   const callsAtOffer = dialogueCalls;
-  await answer('可以');
+  await answer('可以啊，就听这个吧');
   await expect(id('audio-status')).toHaveText('正在播放纯音乐');
   await expect(latest()).toContainText('温柔弦乐');
   assert.equal(dialogueCalls,callsAtOffer);
@@ -105,7 +105,7 @@ try {
   assert.ok(pause.suspendedAt);
   await answer('换一首舒缓的');
   await expect(latest()).toContainText('舒缓钢琴');
-  await answer('关音乐');
+  await answer('把音乐关了吧');
   await expect(latest()).toContainText('计时继续');
   await answer('继续刚才的任务');
   await expect(id('step-text')).toHaveText(current);
@@ -131,6 +131,22 @@ try {
   const guide = (await records())[0];
   assert.equal(guide.post,4);
   assert.equal(guide.goalOutcome,'some');
+
+  await answer('注意力练习');
+  await expect(id('step-label')).toHaveText('第 1 / 3 步');
+  await answer('结束并复测');
+  await expect(latest()).toContainText('零到十分');
+  await answer('零分');
+  await expect(latest()).toContainText('有帮助');
+  const reviewedId=(await records())[0].id;
+  await answer('先不填了，能给我放点音乐吗？');
+  await expect(id('audio-status')).toHaveText('正在播放纯音乐');
+  const previous=(await records()).find(record=>record.id===reviewedId);
+  assert.equal(previous.post,0);
+  assert.equal(previous.helpfulness,null);
+  assert.ok(previous.events.some(event=>event.type==='assessment_skipped'));
+  await answer('停一下');
+  await expect(latest()).toContainText('已停止');
 
   await answer('等等，我还需要想一下');
   await expect.poll(()=>Boolean(pendingReply)).toBe(true);

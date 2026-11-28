@@ -1,6 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue} from '../src/dialogue.js';
+import {acceptsSuggestion, dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue} from '../src/dialogue.js';
+
+test('口语播控接受末句请求与礼貌问句，复测中可重新点播',()=>{
+  for (const text of ['作业写得有点烦，给我放点音乐吧','能给我放点音乐吗？','帮我放首轻音乐吧','我不想打分，来点音乐听听']) {
+    for (const phase of ['choose','running','review_score','review_help','review_goal']) {
+      assert.equal(localDialogue(text,phase,'break')?.activity,'break',text);
+    }
+  }
+  for (const text of ['先别放了','把音乐关了吧','请帮我把音乐关掉','能把音乐关了吗？']) {
+    assert.equal(localDialogue(text,'running','break')?.action,'mute',text);
+  }
+  for (const text of ['如果烦了，给我放点音乐','我在想要是困了，放点音乐','室友说，放点音乐','来点音乐，算了','音乐关了吗？','不要把音乐关掉']) {
+    assert.equal(localDialogue(text,'running','break'),null,text);
+  }
+});
+
+test('提议的口语同意明确指向当前活动，拒绝与条件都不触发',()=>{
+  assert.equal(acceptsSuggestion('可以啊，就听这个吧','break'),true);
+  for (const text of ['可以啊，但现在别播','如果我说可以呢','我不是说可以','听这个吗？']) {
+    assert.equal(acceptsSuggestion(text,'break'),false);
+  }
+  assert.equal(acceptsSuggestion('就听这个吧','task_split'),false);
+});
+
+test('模型的聊天文字不能代替播放器的操作回执',()=>{
+  for (const reply of ['好，已经关掉了。','好，音乐关掉，安静一会儿。','音乐已经关闭。']) {
+    const result=dialogueResult({action:'support',reply},{phase:'running',activity:'break'});
+    assert.match(result.reply,/你可以告诉我/);
+  }
+});
 
 test('明确点播在本机执行，讨论或拒绝音乐时不触发播放',()=>{
   for (const [text,mediaId] of [['来点音乐听一听',undefined],['给我放点音乐吧',undefined],

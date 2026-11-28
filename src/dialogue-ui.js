@@ -1,5 +1,5 @@
 import {ACTIVITIES, MEDIA} from './core.js';
-import {DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue} from './dialogue.js';
+import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue} from './dialogue.js';
 
 const {opening, helpful:helpPrompt} = dialogueLines;
 
@@ -93,6 +93,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   }
 
   async function changeTopic(next) {
+    if (review) await finishReview();
     situation = next;
     turns = [];
     review = null;
@@ -147,6 +148,10 @@ export function mountDialogue({api, settings, state, voice, command}) {
     else log('assistant',prompt);
   }
 
+  function finishReview() {
+    return command(review.helpfulness ? 'review' : 'skip_review', review);
+  }
+
   async function handle(result, text, token) {
     switch (result.action) {
       case 'support':
@@ -157,6 +162,11 @@ export function mountDialogue({api, settings, state, voice, command}) {
         say(result.reply);
         return;
       case 'choose':
+        if (review) {
+          const saved = await finishReview();
+          if (!saved || token !== revision) return;
+          review = null;
+        }
         supporting = false;
         await choose(result, token);
         return;
@@ -179,7 +189,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
         return;
       case 'skip_review': {
         const hasAnswers = review.post != null && review.helpfulness;
-        await command(hasAnswers ? 'review' : 'skip_review', review);
+        await finishReview();
         if (token === revision) {review = null;say(hasAnswers ? '已记录你刚才说的自评和帮助程度。' : '好，先到这里。');}
         return;
       }
@@ -222,9 +232,11 @@ export function mountDialogue({api, settings, state, voice, command}) {
       case 'finish':
         await command('finish');
         return;
-      case 'mute':
-        if (await command('mute') && token === revision) log('assistant','音乐已关闭，休息计时继续。');
+      case 'mute': {
+        const stopped = await command('mute');
+        if (token === revision) log('assistant', stopped ? '音乐已关闭，休息计时继续。' : '好，先不放音乐。');
         return;
+      }
       case 'volume_down':
       case 'volume_up':
         await command(result.action);
@@ -281,7 +293,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
       const recent = turns.slice();
       log('user',text);
       if (topicChange !== null) turns = topicChange ? [{role:'user',text:topicChange}] : [];
-      const accepted = suggestedActivity && /^(?:好(?:的|呀|啊)?|可以|愿意|试试|开始)(?:[。！!])?$/u.test(text);
+      const accepted = suggestedActivity && acceptsSuggestion(text,suggestedActivity.activity);
       if (accepted) result = suggestedActivity;
       suggestedActivity = null;
       if (result?.action === 'choose' && result.activity === 'task_split' && supporting && !accepted) {

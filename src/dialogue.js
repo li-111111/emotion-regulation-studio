@@ -1,5 +1,5 @@
 import {MEDIA} from './core.js';
-import {stopFeedbackReason} from './activity-intent.js';
+import {requestsMusicOff, stopFeedbackReason} from './activity-intent.js';
 
 export const DEMO_CONTEXT = Object.freeze({
   emotion: '可能有些沮丧',
@@ -23,7 +23,7 @@ const trackMatchers = {
   dream: /dream culture|梦幻|慢拍/i
 };
 const act = (action, fields = {}) => ({action, ...fields});
-const exampleOrQuote = /^(?:如果|假如|比如|例如|要是|他说|她说)|[“「『"]/u;
+const exampleOrQuote = /^(?:如果|假如|比如|例如|要是|假设|万一|他说|她说)|[“「『"'‘]/u;
 const preferences = ['open','listen','ideas'];
 
 export function explicitTopicChange(text) {
@@ -48,10 +48,44 @@ export function dialoguePreference(text) {
   return null;
 }
 
+const requestPrefix = /^(?:那|好[,]?)?(?:我)?(?:现在)?(?:想要?|要|可以|能不能|能否|能|请|麻烦你?|咱们|我们)?(?:给我|帮我)?(?:先|一起|就)*\s*/u;
+const politeQuestion = /^(?:能不能|能否|能|可不可以|可以)/u;
+
+function musicCommand(phrase, playingActivity) {
+  if (exampleOrQuote.test(phrase) || /如果|假如|(?<!主)要是|假设|万一|(?:说|问|写着|提到)\s*[:,]/u.test(phrase)) return null;
+  // 只执行最后一个分句中的明确操作。问选择、转述、提条件或随后改口时保留整句语义。
+  if (/还是|或者|要不然|不确定|还没决定/u.test(phrase)) return null;
+  const clause = phrase.split(/[,。;；\n]/u).at(-1).trim();
+  const imperative = politeQuestion.test(clause) ? clause.replace(/吗$/u,'') : clause;
+  const request = imperative.replace(requestPrefix, '');
+  const mute = /^(?:关(?:掉|闭)?|停(?:掉|止)?|不要再?放)(?:一下)?(?:音乐|声音|背景音乐)(?:吧)?$/u.test(request);
+  if (mute || (playingActivity && requestsMusicOff(request))) return act('mute');
+  const trackId = Object.keys(trackMatchers).find(id=>trackMatchers[id].test(request));
+  const musicRequest = trackId ? request.replace(new RegExp(trackMatchers[trackId].source, 'gi'), '♪') : request;
+  const asksForMusic = /^(?:来|听听?|放|播放|播|换成?|改成|改播|打开)(?:一?点(?:儿)?|一?首|一?段|一?些|一?曲|一?会儿?|一下|个)?(?:♪的?)*(?:轻音乐|纯音乐|背景音乐|音乐|钢琴曲|乐曲|曲子|歌|曲)?(?:听一听|听听|听一下)?(?:吧|呀|好吗)?$/u.test(musicRequest)
+    && (Boolean(trackId) || /音乐|曲子|乐曲|一首|换首/u.test(request));
+  if (asksForMusic || /^来电音乐(?:听听|听一听)(?:吧)?$/u.test(request) || /^(?:声音休息|音乐休息|安静休息|安静坐一会儿)$/u.test(request)) {
+    return act('choose', {activity:'break', mediaId:/^安静/u.test(request) ? 'quiet' : trackId});
+  }
+  return null;
+}
+
+export function acceptsSuggestion(text, activity) {
+  const phrase = normalize(text);
+  const yes = /^(?:好(?:的|呀|啊)?|行|可以(?:啊|呀)?|愿意|试试|开始)(?:吧)?$/u;
+  if (yes.test(phrase)) return true;
+  const parts = phrase.split(/,\s*/u);
+  if (parts.length > 2 || (parts.length === 2 && !yes.test(parts[0]))) return false;
+  const last = parts.at(-1);
+  return /^(?:那就|就)?(?:试试这个|开始吧)$/u.test(last) ||
+    (activity === 'break' && /^(?:那就|就)?(?:听|播|放)(?:这个|这首)(?:吧|好了)?$/u.test(last));
+}
+
 export function localDialogue(text, phase, activity) {
   const phrase = normalize(text);
   if (stopFeedbackReason(phrase) || /^(?:不想聊了|先不做了|先别开始|暂时不用|不用了)$/u.test(phrase)) return act('stop');
-  if (/^(?:请|帮我)?(?:先)?(?:关(?:掉|闭)?|停(?:掉|止)?|不要再?放)(?:一下)?(?:音乐|声音|背景音乐)(?:吧)?$/u.test(phrase)) return act('mute');
+  const media = musicCommand(phrase, phase === 'running' && activity === 'break');
+  if (media) return media;
   if (phase === 'review_score') {
     const match = phrase.match(/^(?:现在|我选|大概|差不多)?\s*(10|[0-9]|[零〇一二两三四五六七八九十])\s*(?:分(?:左右)?|左右|吧)?$/u);
     if (match) {
@@ -60,7 +94,7 @@ export function localDialogue(text, phase, activity) {
     }
   }
   if (phase.startsWith('review_')) {
-    if (/^(?:先)?(?:跳过|不填|不想填|暂不填写|不用记录)(?:吧|了)?$/u.test(phrase)) return act('skip_review');
+    if (/^(?:我)?(?:先)?(?:跳过|不填|不想填|暂不填写|不用记录|不想打分|不打分)(?:吧|了)?$/u.test(phrase)) return act('skip_review');
     const answers = phase === 'review_help'
       ? {helpful:/^(?:有帮助|有(?:一?点|一些)帮助|挺有帮助|有用)/, same:/^(?:没变化|没有变化|差不多|没什么变化)/, worse:/^(?:更难受|更不舒服|更困难)/, unsure:/^(?:不确定|还不确定)/}
       : {yes:/^(?:容易多了|好多了|有明显改善|明显有改善|更容易了|恢复了)/, some:/^(?:有一点改善|好一点|容易一点|有点改善)/, no:/^(?:没变化|没有变化|差不多)/, worse:/^(?:更难受|更不舒服|更困难)/, unsure:/^(?:不确定|还不确定)/};
@@ -82,19 +116,8 @@ export function localDialogue(text, phase, activity) {
     if (activity === 'grounding' && /^(?:我)?(?:准备好了|好了|继续|下一步)(?:\s*,?\s*(?:继续|下一步))?$/u.test(phrase)) return act('next');
     if (activity === 'task_split' && /^(?:这一步|这步|步骤)?(?:还是)?(?:太大了?|太难了?|太复杂了?|再小一点|拆小一点|再具体一点|少说一点)$/u.test(phrase)) return act('adjust');
   }
-  const want = /^(?:那|好[，,]?)?(?:我)?(?:现在)?(?:想|要|可以|能不能|请|咱们|我们)?(?:给我|帮我)?(?:先|一起|就)*\s*/u;
-  const request = phrase.replace(want, '');
+  const request = phrase.replace(requestPrefix, '');
   if (/(?:不想|不要|不需要|先别|别再|没有|不确定)|(?:还是|或者|也许|吗)$/u.test(request)) return null;
-  const trackId = Object.keys(trackMatchers).find(id=>trackMatchers[id].test(request));
-  // 只把整句明确的点播交给播放器，复述、比较和评价曲目的话留给对话。
-  const musicRequest = trackId ? request.replace(new RegExp(trackMatchers[trackId].source, 'gi'), '♪') : request;
-  const asksForMusic = /^(?:来|听听?|放|播放|播|换成?|改成|改播|打开)(?:一?点(?:儿)?|一?首|一?段|一?些|一?曲|一?会儿?|一下|个)?(?:♪的?)*(?:纯音乐|背景音乐|音乐|钢琴曲|乐曲|曲子|歌|曲)?(?:听一听|听听|听一下)?(?:吧|呀|好吗)?$/u.test(musicRequest)
-    && (Boolean(trackId) || /音乐|曲子|乐曲|一首|换首/u.test(request));
-  const dictatedMusic = /^来电音乐(?:听听|听一听)(?:吧)?$/u.test(request);
-  if (asksForMusic || dictatedMusic || /^(?:声音休息|音乐休息|安静休息|安静坐一会儿)$/u.test(request)) {
-    const mediaId = /^安静/u.test(request) ? 'quiet' : trackId;
-    return act('choose', {activity:'break', mediaId});
-  }
   if (/^(?:任务拆解(?:陪练)?|拆(?:解|一下)?(?:这个|那件|一下|这项)?任务|做一小步|找个(?:能开始的)?小步骤|开始写(?:报告)?|继续写(?:报告)?|继续做任务)$/u.test(request)) return act('choose',{activity:'task_split'});
   if (/^(?:(?:简短)?(?:语音|注意力|感官)引导|(?:做(?:个|一下)?)?(?:注意力|感官)练习|(?:把)?注意力(?:拉|带|收)回(?:来|眼前|此刻))$/u.test(request)) return act('choose',{activity:'grounding'});
   return null;
@@ -125,12 +148,16 @@ export function dialogueRequest(raw) {
 }
 
 export function dialogueResult(raw, input) {
-  const reply = textField(raw?.reply, 240);
+  let reply = textField(raw?.reply, 240);
   const situation = textField(raw.situation ?? '', 400);
   const topicChanged = raw.topicChanged ?? false;
   if (typeof topicChanged !== 'boolean' || (topicChanged && !situation)) throw Error('新话题信息无效');
   if (!['support','clarify','choose','adjust'].includes(raw.action)) throw Error('对话动作无效');
   if (!reply) throw Error('回复为空');
+  // 云端看不到播放器。操作回执由桌面产生，拦下云端误写的回执。
+  if (/(?:已经|我已|帮你|给你|为你|好[,，]\s*)(?:把)?(?:这首歌|音乐|声音)?(?:关(?:掉|闭|了)|停(?:掉|播|了)|播放|放起)|(?:音乐|声音)(?:已经?|刚刚)?(?:关(?:了|掉|闭)|停(?:了|掉)|开始播放|正在播放)/u.test(reply)) {
+    reply = '你可以告诉我「关音乐」或想听的曲子。';
+  }
   if (['choose','adjust'].includes(raw.action) && (topicChanged || input.preference === 'listen')) {
     return act('clarify',{reply:topicChanged ? '好，我们换到刚才说的这件事。你想从哪儿聊起？' : '好，你可以慢慢说。我在听。',situation,topicChanged});
   }

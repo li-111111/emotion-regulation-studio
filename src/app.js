@@ -1,4 +1,4 @@
-import {ACTIVITIES, MEDIA, Session, completeFollowup, localPlan} from './core.js';
+import {ACTIVITIES, MEDIA, Session, completeFollowup, localPlan, rating} from './core.js';
 import {quietRestPlan, stopFeedbackReason} from './activity-intent.js';
 import {AudioPlayer} from './audio.js';
 import {GOALS, goalFor, goalAnswers} from './goals.js';
@@ -507,13 +507,14 @@ async function saveAssessment({stay=false}={}){
   return true;
 }
 on('save-assessment','click',()=>saveAssessment());
-async function skipAssessment(){
+async function skipAssessment(post=null){
   if (session?.record.endedAt == null || $('assessment').hidden) return false;
+  if (post != null) session.record.post=rating(post);
   session.event('assessment_skipped');await save();const handoff=reset();
-  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':'已保留活动记录，后自评为空。');
+  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':post == null?'已保留活动记录，后自评为空。':'已保留你给出的分数，其余复测已跳过。');
   return true;
 }
-on('skip-assessment','click',skipAssessment);
+on('skip-assessment','click',()=>skipAssessment());
 on('retry-save','click',save);on('export','click',async()=>{if(await api.export())notice('记录已导出，不包含访问令牌。');});
 function renderHistory(){
   $('history-list').replaceChildren();if(!data.records.length)$('history-list').append(element('p','还没有记录。从一次小小的尝试开始吧。','empty'));
@@ -715,7 +716,7 @@ async function dialogueCommand(action, value) {
       $('helpfulness').value = value.helpfulness;
       $('goal-result').value = value.goal ?? '';
       return saveAssessment({stay:true});
-    case 'skip_review': return skipAssessment();
+    case 'skip_review': return skipAssessment(value?.post);
   }
 }
 
