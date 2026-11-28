@@ -6,11 +6,13 @@ import {SCENES, relevantMemories, resolveScene, sceneLabel} from './memory.js';
 import {organizerPlan} from './organizer.js';
 import {mountOrganizer} from './organizer-ui.js';
 import {normalizeObservation, observationText} from './observation.js';
+import {mountDialogue} from './dialogue-ui.js';
 const $=id=>document.getElementById(id), api=window.desktop;
 let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
 let suggestedNeed = null, acceptedNeed = null;
 let recovery = null, textOnly = false, spokenVersion = null, voiceAttempt = 0;
 let observation = null, adoptedObservation = false, observationRead = 0, pendingTaskAction = null;
+let dialogue, pausedTask = null;
 const activityChoices = {...ACTIVITIES, unsure: {title:'我还不确定', short:'先回答一个问题', icon:'?'}};
 const needs = {
   rest: {label:'先歇一歇', activity:'break', reason:'可以先留几分钟休息，手头的事暂时放一放。'},
@@ -20,6 +22,7 @@ const needs = {
   undecided: {label:'还是说不清', activity:'break', reason:'可以先安静休息一会儿，等准备好了再决定。'}
 };
 const player=new AudioPlayer(text=>{$('audio-status').textContent=text;});
+const dialogueVoice = new AudioPlayer(text=>{$('dialogue-voice-status').textContent=text;}, api.dialogueSpeech, active=>player.setDucked(active));
 speechSynthesis.getVoices();
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
 function safe(handler) { return async (...args)=>{try{await handler(...args);}catch(e){notice(e.message || '操作失败，请重试');}}; }
@@ -56,6 +59,7 @@ on('observation-file','change',async()=>{
 on('adopt-observation','click',()=>{if(observation && !busy){adoptedObservation=true;showObservation();}});
 on('dismiss-observation','click',clearObservation);
 function show(view) {
+  if (view !== 'home') dialogue?.interrupt();
   if (view !== 'home' && session?.record.status === 'ready' && session.record.activity === 'break') player.stop();
   document.querySelectorAll('.view').forEach(e=>e.hidden=e.id!==view);
   document.querySelectorAll('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===view));
@@ -159,6 +163,7 @@ function settingsUI(){
   $('gateway').value=data.settings.gateway;$('cloud').checked=data.settings.cloud;$('persist').checked=data.settings.persist;
   $('token').placeholder=data.settings.hasToken?'已有加密令牌，留空保留':'没有令牌';
   $('mode-badge').textContent=data.settings.cloud?'云端规划已启用':'本地固定流程';
+  $('dialogue-cloud-voice').disabled = !data.settings.cloud;
   updatePlanningCaption();
   updateSceneHint();
 }
@@ -227,13 +232,14 @@ on('keep-step','click',()=>{
   if (pending?.session === session && session.matches(pending.token)) notice('继续当前步骤，可随时再调整或结束。');
 });
 
-async function preparePlan(forceLocal=false){
+async function preparePlan(forceLocal=false, dialogueOptions=null){
   if (busy) return;
   clearRecovery();
   const c=context(), seq=++request; busy=true;notice('');renderSelection();$('cancel-plan').hidden=false;
   if (c.activity === 'grounding' && $('guidance-source').value === 'recorded') forceLocal = true;
   const imported = adoptedObservation ? observation : null;
-  try{const result=c.activity==='organizer' ? {plan:organizerPlan(),source:'local'} : await plan(c,'',null,forceLocal);if(seq!==request)return;
+  try{const result=c.activity==='organizer' ? {plan:organizerPlan(),source:'local'} : await plan(c,'',null,forceLocal);if(seq!==request || (dialogueOptions && !dialogueOptions.isCurrent()))return;
+    if (dialogueOptions?.mediaId && c.activity === 'break') result.plan.mediaId=dialogueOptions.mediaId;
     session=new Session(c,result.plan,result.source);
     if (imported) session.record.observation=imported;
     clearObservation();
@@ -243,7 +249,7 @@ async function preparePlan(forceLocal=false){
     $('cloud-voice').checked = false;
     if(previousActivity){session.record.previousId=previousActivity.id;session.record.rootId=previousActivity.rootId;previousActivity=null;}
     $('setup').hidden=true;$('session').hidden=false;$('assessment').hidden=true;
-    $('media').value=session.record.plan.mediaId; renderSession();await save();
+    $('media').value=session.record.plan.mediaId; renderSession();await save();return session;
   } catch (error) {
     if (seq !== request) return;
     if (error instanceof PlanningGatewayError) offerRecovery(error, {});
@@ -265,6 +271,8 @@ function progressItems(record) {
   });
 }
 function renderSession(){
+  $('dialogue-demo').hidden = Boolean(session);
+  $('resume-paused').hidden = !pausedTask;
   if(!session)return;const r=session.record, running=r.status==='running',ready=r.status==='ready', step=r.plan.steps[r.index];
   const organizing = r.activity==='organizer';
   $('session-source').textContent=organizing?'整理工作台':r.source==='cloud'?'云端 AI 计划':'本地固定流程 · 非 AI 生成';
@@ -303,14 +311,17 @@ function updateTimer() {
   $('timer').textContent = left ? `${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}` : '预留时间已到 · 由你决定结束';
 }
 setInterval(()=>{elapsed();updateTimer();updateDue();},1000);
-on('start','click',async()=>{
+async function startActivity(){
   const current=session;
+  if (current?.record.status !== 'ready') return;
   player.stop();current.start();startedAt=Date.now();savedElapsed=0;renderSession();
   await save();
-  if(session===current && current.record.activity==='break')await playMedia();
-});
-function invalidate(){request++;busy=false;clearRecovery();organizerUI.clearSuggestions();api.cancel();voiceAttempt++;player.stop();}
-async function end(status,reason){
+  if (session!==current || current.record.status !== 'running') return;
+  return {played:current.record.activity==='break' ? Boolean(await playMedia()) : undefined};
+}
+on('start','click',startActivity);
+function invalidate(){request++;busy=false;clearRecovery();organizerUI.clearSuggestions();api.cancel();voiceAttempt++;dialogue?.silence();player.stop();}
+async function end(status,reason,{review=true}={}){
   if(!session)return;
   elapsed();invalidate();session.finish(status,reason);
   notice(status==='cancelled'?'活动已停止。':'');
@@ -321,6 +332,7 @@ async function end(status,reason){
   if (goal) fillSelect($('goal-result'), {'':'选填 · 暂不回答', ...goalAnswers(goal,'now')});
   else $('goal-result').replaceChildren();
   await save();
+  if (review) dialogue?.startReview(status !== 'cancelled');
 }
 on('stop','click',()=>end('cancelled','user_stop'));
 on('uncomfortable','click',()=>end('cancelled','uncomfortable'));
@@ -371,6 +383,7 @@ async function playMedia(){
   current.record.plan.mediaId = mediaId;
   current.event('media_played', {mediaId});
   await save();
+  return true;
 }
 on('media','change',()=>{
   if (session?.record.status === 'ready') player.stop('已选择声音，可以试听或开始活动。');
@@ -397,7 +410,7 @@ on('play-media','click',async()=>{
   }
   await playMedia();
 });
-on('stop-media','click',async()=>{
+async function stopMusic(){
   if (session?.record.status !== 'running') return;
   invalidate();
   session.record.plan.mediaId = 'quiet';
@@ -406,10 +419,17 @@ on('stop-media','click',async()=>{
   renderSession();
   session.event('media_stopped');
   await save();
-});
-on('volume','input',()=>player.setVolume(Number($('volume').value)/100));
+  return true;
+}
+on('stop-media','click',stopMusic);
+function setVolume(value) {
+  $('volume').value = Math.min(50,Math.max(0,value));
+  player.setVolume(Number($('volume').value)/100);
+}
+on('volume','input',()=>setVolume(Number($('volume').value)));
 function stopSpeech(message) {
   voiceAttempt++;
+  dialogue?.silence();
   api.cancelSpeech();
   player.stop(message);
 }
@@ -458,25 +478,34 @@ function reset(){
   const handoff=pendingTaskAction;
   if (handoff && session) previousActivity={id:session.record.id,rootId:session.record.rootId||session.record.id};
   pendingTaskAction=null;
+  dialogue?.resetReview();
   invalidate();session=null;$('feedback').value='';$('scene').value='auto';$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;
   if (handoff) {
     $('situation').value=handoff;$('tried').value='';$('preference').value='';$('pre').value='';
     chooseActivity('task_split');
   } else renderSelection();
+  $('dialogue-demo').hidden = false;
+  $('resume-paused').hidden = !pausedTask;
   return Boolean(handoff);
 }
-on('save-assessment','click',async()=>{
+async function saveAssessment({stay=false}={}){
+  if (session?.record.endedAt == null || $('assessment').hidden) return false;
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');
   session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
   const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}
   await save();const handoff=reset();
-  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');show(handoff?'home':'history');
-});
-on('skip-assessment','click',async()=>{
+  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');if(!stay)show(handoff?'home':'history');
+  return true;
+}
+on('save-assessment','click',()=>saveAssessment());
+async function skipAssessment(){
+  if (session?.record.endedAt == null || $('assessment').hidden) return false;
   session.event('assessment_skipped');await save();const handoff=reset();
   notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':'已保留活动记录，后自评为空。');
-});
+  return true;
+}
+on('skip-assessment','click',skipAssessment);
 on('retry-save','click',save);on('export','click',async()=>{if(await api.export())notice('记录已导出，不包含访问令牌。');});
 function renderHistory(){
   $('history-list').replaceChildren();if(!data.records.length)$('history-list').append(element('p','还没有记录。从一次小小的尝试开始吧。','empty'));
@@ -494,7 +523,8 @@ function renderHistory(){
       card.append(summary);
     }
     card.append(element('div',`${r.context.pre} → ${r.post===null?'未填写':r.post}`,'scores'));
-    card.append(element('p',`状态：${({ready:'待开始',running:'进行中',completed:'已结束',cancelled:'已中止'})[r.status]} · ${(r.post===null?'没有后自评，不判断变化。':'本人自评变化，不代表因果效果。')}`,'muted'));
+    const status = r.suspendedAt ? '已暂停' : ({ready:'待开始',running:'进行中',completed:'已结束',cancelled:'已中止'})[r.status];
+    card.append(element('p',`状态：${status} · ${(r.post===null?'没有后自评，不判断变化。':'本人自评变化，不代表因果效果。')}`,'muted'));
     const goal = goalFor(r.activity, r.context.goalId);
     const scene = sceneLabel(r.context.sceneId);
     if (scene) card.append(element('p', `情境 · ${scene}`, 'muted'));
@@ -540,7 +570,7 @@ function renderHistory(){
     for(const s of r.plan.steps)details.append(element('p',s.title+'：'+s.text));
     details.append(element('pre',JSON.stringify(r.events,null,2)));card.append(details);
     card.append(button('删除此记录及关联偏好',async()=>{if(!confirm('删除这条活动及关联偏好？此操作不可撤销。'))return;
-      if(session?.record.id===r.id)throw Error('请先完成本次活动和反馈');data.records=data.records.filter(x=>x.id!==r.id);data.memories=data.memories.filter(x=>x.recordId!==r.id);await save();renderHistory();},'text-btn'));
+      if(session?.record.id===r.id || pausedTask?.record.id===r.id)throw Error('请先结束这项活动');data.records=data.records.filter(x=>x.id!==r.id);data.memories=data.memories.filter(x=>x.recordId!==r.id);await save();renderHistory();},'text-btn'));
     $('history-list').append(card);
   }
 }
@@ -578,4 +608,116 @@ function renderMemory(){
     $('memory-list').append(card);
   }
 }
+async function launchFromDialogue({activity,mediaId,pre,situation,isCurrent}) {
+  if (activity === 'task_split' && pausedTask) {
+    return await resumeTask() ? {} : null;
+  }
+  if (session?.record.status === 'running') {
+    if (session.record.activity === 'task_split') {
+      if (!await pauseTask(activity)) return;
+    } else {
+      previousActivity = {id:session.record.id,rootId:session.record.rootId||session.record.id};
+      await end('cancelled','dialogue_switch',{review:false});
+      await skipAssessment();
+    }
+  } else if (session?.record.status === 'ready') {
+    await end('cancelled','dialogue_switch',{review:false});
+    await skipAssessment();
+  }
+  if (!isCurrent()) return;
+  chooseActivity(activity);
+  $('situation').value = situation;
+  $('pre').value = String(pre);
+  if (activity === 'grounding') $('guidance-source').value = 'recorded';
+  // 云端用于理解和任务规划。音乐目录与内置配音均在本机执行。
+  const current = await preparePlan(activity !== 'task_split',{mediaId,isCurrent});
+  if (current && session === current && isCurrent()) return startActivity();
+}
+
+async function pauseTask(nextActivity) {
+  if (session?.record.activity !== 'task_split' || session.record.status !== 'running') return false;
+  if (pausedTask) {
+    notice('已有一项暂停的任务。结束当前任务后，可以继续之前那一项。');
+    return false;
+  }
+  elapsed();
+  invalidate();
+  const {record} = session;
+  record.suspendedAt = new Date().toISOString();
+  record.version++;
+  session.event(nextActivity ? 'paused_for_activity' : 'paused_by_user',nextActivity ? {activity:nextActivity} : {});
+  pausedTask = session;
+  previousActivity = {id:record.id,rootId:record.rootId||record.id};
+  const saving = save();
+  reset();
+  await saving;
+  return true;
+}
+
+async function resumeTask() {
+  if (!pausedTask || (['ready','running'].includes(session?.record.status) && session.record.activity === 'task_split')) return false;
+  const task = pausedTask;
+  invalidate();
+  if (session?.record.status === 'running' || session?.record.status === 'ready') {
+    await end('cancelled','resume_task',{review:false});
+  }
+  if (session?.record.endedAt) await skipAssessment();
+  if (pausedTask !== task || session) return false;
+  session = task;
+  pausedTask = null;
+  delete session.record.suspendedAt;
+  session.record.version++;
+  session.event('resumed_by_user');
+  previousActivity = null;
+  startedAt = Date.now();
+  savedElapsed = session.record.elapsed;
+  chooseActivity('task_split');
+  $('setup').hidden = true;
+  $('session').hidden = false;
+  $('assessment').hidden = true;
+  renderSession();
+  await save();
+  return true;
+}
+
+async function dialogueCommand(action, value) {
+  switch (action) {
+    case 'launch': return launchFromDialogue(value);
+    case 'resume': return resumeTask();
+    case 'pause': return pauseTask();
+    case 'music':
+      $('media').value = value;
+      return playMedia();
+    case 'mute':
+      if (session?.record.activity === 'break') return stopMusic();
+      return false;
+    case 'volume_down': return setVolume(Number($('volume').value)-5);
+    case 'volume_up': return setVolume(Number($('volume').value)+5);
+    case 'next': return advance(true);
+    case 'skip': return advance(false);
+    case 'adjust': {
+      const version = session?.record.version;
+      await adjust(value);
+      return session?.record.status === 'running' && version !== session.record.version;
+    }
+    case 'finish': return end('completed','dialogue_finish');
+    case 'stop':
+      if (session && ['ready','running'].includes(session.record.status)) await end('cancelled','dialogue_stop',{review:false});
+      else invalidate();
+      if (session?.record.endedAt) await skipAssessment();
+      renderSelection();$('cancel-plan').hidden=true;
+      return;
+    case 'review':
+      $('post').value = String(value.post);
+      $('helpfulness').value = value.helpfulness;
+      $('goal-result').value = value.goal ?? '';
+      return saveAssessment({stay:true});
+    case 'skip_review': return skipAssessment();
+  }
+}
+
+dialogue=mountDialogue({api,settings:()=>data.settings,
+  state:()=>({record:session?.record,revision:request,goalQuestion:$('goal-question').textContent}),
+  voice:dialogueVoice,command:dialogueCommand});
+on('resume-paused','click',()=>resumeTask());
 settingsUI();renderSelection();updateDue();

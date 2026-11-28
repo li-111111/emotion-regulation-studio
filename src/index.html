@@ -10,6 +10,27 @@
 <div id="notice" role="status" aria-live="polite" hidden></div>
 <section id="home" class="view">
 <div class="intro"><span class="eyebrow">A LITTLE SPACE, JUST FOR YOU</span><h1>先缓一步，再往前走。</h1><p>不必马上解决全部。说说现在的情况，我们从一件小事开始。</p></div>
+<div id="dialogue-launcher" class="row">
+  <button id="dialogue-open" class="primary">开始对话</button>
+  <button id="dialogue-demo">用模拟检测摘要体验</button>
+</div>
+<section id="dialogue" class="panel" aria-labelledby="dialogue-title" hidden>
+  <div class="panel-title"><h2 id="dialogue-title">一起聊一聊</h2><button id="dialogue-close" type="button">关闭对话</button></div>
+  <p id="dialogue-demo-label" class="muted" hidden></p>
+  <ol id="dialogue-log" aria-label="对话记录" role="log"></ol>
+  <form id="dialogue-form">
+    <label for="dialogue-reply">你的回复 <span>目前用文字模拟语音</span></label>
+    <div class="row"><input id="dialogue-reply" maxlength="1000" autocomplete="off" placeholder="例如，我想听点欢快的"><button class="primary" type="submit">发送</button></div>
+  </form>
+  <div class="row dialogue-voice-options">
+    <label class="check"><input id="dialogue-read" type="checkbox" checked>朗读助手回复</label>
+    <label class="check"><input id="dialogue-cloud-voice" type="checkbox">使用已配置的云端音色</label>
+    <button id="dialogue-replay" type="button">重听回复</button>
+  </div>
+  <p id="dialogue-status" class="muted" role="status"></p>
+  <p id="dialogue-voice-status" class="muted" aria-live="polite"></p>
+</section>
+<div class="row"><button id="resume-paused" type="button" hidden>继续刚才的任务</button></div>
 <section id="recovery" class="panel recovery" aria-labelledby="recovery-title" hidden>
 <h2 id="recovery-title">云端计划暂不可用</h2><p id="recovery-detail" role="status"></p>
 <div class="row"><button id="retry-cloud" class="primary">重试云端</button><button id="keep-step">继续当前步骤</button><button id="use-local">本次改用本地流程</button></div>
@@ -75,6 +96,6 @@
 </section>
 <section id="history" class="view" hidden><div class="intro"><span class="eyebrow">YOUR OWN PACE</span><h1>每一次尝试，都有记录。</h1><p>自评属于你的体验；缺少复测时，不推断改善。</p></div><div class="row"><button id="export">导出记录</button><button id="retry-save" hidden>重试保存</button></div><div id="history-list"></div></section>
 <section id="memory" class="view" hidden><div class="intro"><span class="eyebrow">WHAT WORKS FOR YOU</span><h1>让陪伴更合你的习惯。</h1><p>每条偏好适用于你确认的情境和活动。你可以修改适用范围、取消确认或删除。</p></div><label for="memory-filter">按情境查看偏好</label><select id="memory-filter"></select><div id="memory-list"></div></section>
-<section id="settings" class="view" hidden><div class="intro"><span class="eyebrow">YOU ARE IN CONTROL</span><h1>连接与隐私</h1><p>分别决定是否使用云端、是否在本机保存记录。</p></div><div class="panel"><label for="gateway">规划网关地址</label><input id="gateway" placeholder="http://127.0.0.1:8787"><label for="token">网关访问令牌 <span>不是模型供应商 API Key；留空保留已有令牌</span></label><input type="password" id="token" autocomplete="off"><label class="check"><input id="clear-token" type="checkbox">清除已保存的网关令牌</label><label class="check"><input id="cloud" type="checkbox">允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商</label><label class="check"><input id="persist" type="checkbox">允许在本机保存活动内容、反馈和偏好（关闭后清除磁盘上的这些记录，本次内存仍可查看）</label><p class="muted">供应商密钥仅配置在服务端 .env。未启用云端时使用明确标记的固定流程。此版本不采集摄像头或麦克风。</p><button id="save-settings" class="primary">保存设置</button></div></section>
-<footer>一点空间，一小步行动。<span>缓一步 / 0.6</span></footer></main>
+<section id="settings" class="view" hidden><div class="intro"><span class="eyebrow">YOU ARE IN CONTROL</span><h1>连接与隐私</h1><p>分别决定是否使用云端、是否在本机保存记录。</p></div><div class="panel"><label for="gateway">规划网关地址</label><input id="gateway" placeholder="http://127.0.0.1:8787"><label for="token">网关访问令牌 <span>不是模型供应商 API Key；留空保留已有令牌</span></label><input type="password" id="token" autocomplete="off"><label class="check"><input id="clear-token" type="checkbox">清除已保存的网关令牌</label><label class="check"><input id="cloud" type="checkbox">允许将本次情境、自评、反馈、近期对话及最多三条相关已确认偏好发送到此网关及模型服务商</label><label class="check"><input id="persist" type="checkbox">允许在本机保存活动内容、反馈和偏好（关闭后清除磁盘上的这些记录，本次内存仍可查看）</label><p class="muted">供应商密钥仅配置在服务端 .env。未启用云端时使用明确标记的固定流程。此版本不采集摄像头或麦克风。</p><button id="save-settings" class="primary">保存设置</button></div></section>
+<footer>一点空间，一小步行动。<span>缓一步 / 0.7</span></footer></main>
 <script src="app.js" type="module"></script></body></html>

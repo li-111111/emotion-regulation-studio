@@ -1,14 +1,25 @@
 import {guidance} from './guidance.js';
 import {MEDIA} from './core.js';
+import {dialogueLines} from './dialogue.js';
 
 const PREVIEW_SECONDS = 5;
 
+export function bundledSpeech(text) {
+  const guide = guidance.find(step => step.text === text);
+  if (guide) return 'guide-' + guide.clip;
+  const key = Object.keys(dialogueLines).find(name=>dialogueLines[name] === text);
+  return key ? 'dialogue-' + key : null;
+}
+
 export class AudioPlayer {
-  constructor(status) {
+  constructor(status, speech = payload => window.desktop.speech(payload), speechActive = () => {}) {
     this.status = status;
+    this.speech = speech;
+    this.speechActive = speechActive;
     this.voice = null;
     this.generation = 0;
     this.volume = 0.15;
+    this.ducked = false;
   }
 
   stop(message = '声音已停止') {
@@ -16,7 +27,9 @@ export class AudioPlayer {
     clearInterval(this.fadeTimer);
     clearTimeout(this.pauseTimer);
     this.musicEnvelope = 1;
-    speechSynthesis.cancel();
+    if (this.systemSpeech) speechSynthesis.cancel();
+    this.systemSpeech = false;
+    this.speechActive(false);
     if (this.voice) {
       this.voice.pause();
       this.voice.removeAttribute('src');
@@ -28,7 +41,12 @@ export class AudioPlayer {
 
   setVolume(volume) {
     this.volume = volume;
-    if (this.voice) this.voice.volume = volume * (this.musicEnvelope ?? 1);
+    if (this.voice) this.voice.volume = volume * (this.musicEnvelope ?? 1) * (this.ducked ? 0.25 : 1);
+  }
+
+  setDucked(ducked) {
+    this.ducked = ducked;
+    this.setVolume(this.volume);
   }
 
   async playMusic(track, preview) {
@@ -59,7 +77,7 @@ export class AudioPlayer {
         return;
       }
       this.musicEnvelope = Math.min(1, elapsed / 0.4, preview ? (PREVIEW_SECONDS - elapsed) / 0.4 : 1);
-      music.volume = this.volume * this.musicEnvelope;
+      this.setVolume(this.volume);
       if (!preview && this.musicEnvelope === 1) clearInterval(this.fadeTimer);
     }, 40);
     this.status(preview ? '正在试听（5 秒），活动尚未开始' : '正在播放纯音乐');
@@ -82,43 +100,51 @@ export class AudioPlayer {
     this.stop();
     const generation = this.generation;
     const ended = () => {
-      if (generation === this.generation) this.status('已播完，等待你决定下一步');
+      if (generation !== this.generation) return;
+      this.systemSpeech = false;
+      this.speechActive(false);
+      this.status('已播完，等待你决定下一步');
+    };
+    const failed = message => {
+      if (generation !== this.generation) return;
+      this.systemSpeech = false;
+      this.speechActive(false);
+      this.status(message);
     };
     if (cloud) {
       this.status('正在合成当前一段…');
       try {
-        const {mime, audio} = await window.desktop.speech({text});
+        const {mime, audio} = await this.speech({text});
         if (generation !== this.generation) return false;
         const voice = new Audio(`data:${mime};base64,${audio}`);
         this.voice = voice;
         voice.volume = this.volume;
         voice.playbackRate = rate;
         voice.onended = ended;
-        voice.onerror = () => {
-          if (generation === this.generation) this.status('语音播放中断，文字仍可使用');
-        };
+        voice.onerror = () => failed('语音播放中断，文字仍可使用');
+        this.speechActive(true);
         await voice.play();
         if (generation !== this.generation) return false;
         this.status('正在播放云端引导');
       } catch (error) {
         if (generation !== this.generation) return false;
-        this.status('云端语音暂不可用，可使用本机语音或阅读文字。');
+        failed('云端语音暂不可用，可使用本机语音或阅读文字。');
         throw error;
       }
     } else {
-      const clip = guidance.find(step => step.text === text)?.clip;
+      const clip = bundledSpeech(text);
       if (clip) {
-        const recording = new Audio(new URL('./media/guide-' + clip + '.ogg', import.meta.url).href);
+        const recording = new Audio(new URL('./media/' + clip + '.ogg', import.meta.url).href);
         this.voice = recording;
         recording.volume = this.volume;
         recording.playbackRate = rate;
         recording.onended = ended;
-        recording.onerror = () => {
-          if (generation === this.generation) this.status('引导音频无法播放，当前步骤仍可阅读。');
-        };
-        await recording.play();
+        recording.onerror = () => failed('引导音频无法播放，当前步骤仍可阅读。');
+        this.speechActive(true);
+        try { await recording.play(); }
+        catch { failed('引导音频无法播放，当前步骤仍可阅读。'); return false; }
         if (generation !== this.generation) return false;
-        this.status('正在播放中文引导配音');
+        this.status(clip.startsWith('guide-') ? '正在播放中文引导配音' : '正在播放对话配音');
         return 'recording';
       }
       const voices = speechSynthesis.getVoices().filter(v => v.localService && /^zh/i.test(v.lang));
@@ -147,12 +173,12 @@ export class AudioPlayer {
           if (index + 1 === sentences.length) ended();
           else this.pauseTimer = setTimeout(() => readSentence(index + 1), question ? 700 : 400);
         };
-        utterance.onerror = () => {
-          if (generation === this.generation) this.status('语音播放中断，文字仍可使用');
-        };
+        utterance.onerror = () => failed('语音播放中断，文字仍可使用');
         speechSynthesis.speak(utterance);
       };
       this.status('正在朗读当前一段…');
+      this.systemSpeech = true;
+      this.speechActive(true);
       readSentence(0);
     }
     return true;

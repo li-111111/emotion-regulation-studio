@@ -14,11 +14,11 @@ function persist() {
     await fs.rename(dataPath()+'.tmp', dataPath());
   }); return queue;
 }
-async function remote(route, payload) {
+async function remote(route, payload, scope = route) {
   if (!state.settings.cloud) throw Error('请先在设置中允许云端处理');
   const url = new URL(state.settings.gateway);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw Error('远程网关必须使用 HTTPS');
-  const controller = new AbortController(); pending.set(controller, route);
+  const controller = new AbortController(); pending.set(controller, scope);
   const timeout = setTimeout(()=>controller.abort(new Error('网关响应超时')), 45000);
   try {
     const token = state.settings.token ? safeStorage.decryptString(Buffer.from(state.settings.token, 'base64')) : '';
@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
   try { state = {...state, ...JSON.parse(await fs.readFile(dataPath(), 'utf8'))}; }
   catch (e) { if (e.code !== 'ENOENT') dialog.showErrorBox('记录读取失败', '原文件已保留。请先备份用户目录中的 studio.json。应用将退出，避免覆盖。'); if (e.code !== 'ENOENT') return app.quit(); }
   // 未结束活动恢复为中止，不自动播放或把关闭应用视为完成。
-  for (const r of state.records) if (['ready','running'].includes(r.status)) { r.status='cancelled'; r.endedAt=new Date().toISOString(); r.version++; r.events.push({at:r.endedAt,type:'interrupted_by_exit'}); }
+  for (const r of state.records) if (['ready','running'].includes(r.status)) { delete r.suspendedAt; r.status='cancelled'; r.endedAt=new Date().toISOString(); r.version++; r.events.push({at:r.endedAt,type:'interrupted_by_exit'}); }
   ipcMain.handle('load', () => visible());
   ipcMain.handle('save', async (_, data) => {
     if (!Array.isArray(data.records) || !Array.isArray(data.memories) || JSON.stringify(data).length > 5000000) throw Error('记录格式或大小不合法');
@@ -63,9 +63,13 @@ app.whenReady().then(async () => {
   ipcMain.handle('speech', (_, payload) => remote('/speech', payload));
   ipcMain.handle('memory', (_, payload) => remote('/memory', payload));
   ipcMain.handle('organize', (_, payload) => remote('/organize', payload));
+  ipcMain.handle('dialogue', (_, payload) => remote('/dialogue', payload));
+  ipcMain.handle('dialogue-speech', (_, payload) => remote('/speech', payload, 'dialogue-speech'));
   ipcMain.on('cancel', () => cancelRequests());
   ipcMain.on('cancel-speech', () => cancelRequests('/speech'));
   ipcMain.on('cancel-organize', () => cancelRequests('/organize'));
+  ipcMain.on('cancel-dialogue', () => cancelRequests('/dialogue'));
+  ipcMain.on('cancel-dialogue-speech', () => cancelRequests('dialogue-speech'));
   ipcMain.handle('export', async () => {
     const result = await dialog.showSaveDialog(window, {defaultPath: 'regulation-records.json', filters:[{name:'JSON',extensions:['json']}]});
     if (result.canceled) return false;

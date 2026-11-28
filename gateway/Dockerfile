@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json ./
 COPY src/core.js ./src/core.js
 COPY src/guidance.js ./src/guidance.js
+COPY src/dialogue.js ./src/dialogue.js
 COPY src/activity-intent.js ./src/activity-intent.js
 COPY src/goals.js ./src/goals.js
 COPY src/memory.js ./src/memory.js
