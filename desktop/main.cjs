@@ -62,8 +62,10 @@ app.whenReady().then(async () => {
   ipcMain.handle('plan', (_, payload) => remote('/plan', payload));
   ipcMain.handle('speech', (_, payload) => remote('/speech', payload));
   ipcMain.handle('memory', (_, payload) => remote('/memory', payload));
+  ipcMain.handle('organize', (_, payload) => remote('/organize', payload));
   ipcMain.on('cancel', () => cancelRequests());
   ipcMain.on('cancel-speech', () => cancelRequests('/speech'));
+  ipcMain.on('cancel-organize', () => cancelRequests('/organize'));
   ipcMain.handle('export', async () => {
     const result = await dialog.showSaveDialog(window, {defaultPath: 'regulation-records.json', filters:[{name:'JSON',extensions:['json']}]});
     if (result.canceled) return false;

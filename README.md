@@ -1,6 +1,6 @@
 # 缓一步 · 独立情绪调节助手
 
-Electron 桌面应用 + Node.js 规划网关。用户手动描述情境，选择声音休息、简短感官引导或任务拆解陪练；应用在本地执行、等待反馈、保存即时与稍后复测。当前只实现主方案，情绪整理工作台与检测模块对接留待后续。
+Electron 桌面应用与 Node.js 规划网关。应用提供声音休息、简短语音引导、任务拆解陪练，以及独立的「整理一下这件事」工作台，支持即时与稍后复测。可选导入检测观察作为本次活动的背景。
 
 ## 快速开始
 
@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-也可以双击 `start.cmd`。打包后的 Windows 便携程序位于 `dist/缓一步 0.3.0.exe`，无需安装 Node.js。未启用云端时可以完整体验固定活动流程，界面明确显示“本地固定流程 · 非 AI 生成”。
+也可以双击 `start.cmd`。打包后的 Windows 便携程序位于 `dist/缓一步 0.4.0.exe`，无需安装 Node.js。未启用云端时可以体验固定活动流程和手动整理工作台。
 
 暂时拿不定主意时，可以点「我还不确定」。回答一个关于当前需求的问题后，桌面会建议一种现有活动。你可以采用或暂不选择，确认计划后再开始。
 
@@ -33,8 +33,21 @@ DeepSeek 当前配置使用 `MODEL_NAME=deepseek-flash`。网关对官方 DeepSe
 - **任务拆解陪练**：情境、卡点与已尝试内容进入模型；得到具体步骤；支持“太大、已做过、少说一点”、自由反馈、直接编辑任务卡、跳过和本人确认完成。
 - **声音休息**：本地合成三种环境声，以及安静模式。确认开始前可以试听 5 秒，也可以提前停止。试听期间活动计时不启动。环境声柔和起音，正式活动中可以调音量、切换或关声。
 - **简短语音引导**：同一段可重听，可选择下一次朗读的语速，也可随时切到文字。恢复语音后由用户点击朗读。每段播完保留在当前步骤，用户可以继续或跳过。默认使用本机中文语音。可选云端 TTS 需要单独配置 `TTS_*`。
+- **整理一下这件事**：先分别确认事实和当时的想法，再选择改写、保留原想法或跳过，最后确认一个小行动或直接复测。启用云端后，每个阶段可以主动请求候选，模型只接收该阶段所需内容。从行动卡可以把用户确认的小行动带到任务拆解，开始前仍需确认。
 
 规划网关连接失败时，应用保留输入和当前步骤。可以重试云端、继续当前步骤，或明确选择本次改用本地流程。该选择仅作用于本次活动。停止活动会关闭声音并取消待处理的请求。时间预算结束后由用户决定何时结束。
+
+## 导入检测摘要
+
+在「本次调节」展开「导入检测摘要」，选中 JSON，核对后点击「带入本次记录」或「忽略观察」。应用提取观察时间、声音、画面，以及原结果中的暂缓或分歧信息。你仍需填写自己的情境和自评，并选择调节目标。摘要留在本次记录，不发送给规划网关。姓名、转写、媒体路径、自评分等源文件字段不会进入摘要。
+
+支持三种输入：
+
+- 原检测项目「历史记录 → 导出」的 `schema_version: 1` 会话 JSON。摘要取末 30 秒内各路最近一条可用观察；短会话使用现有时段。质量低或缺失的线索单独标示，原系统标记为模拟的会话显示为演示数据。
+- 原检测项目「本地文件检测 → 导出」的 JSON。需要包含 `fusion_intervals`，取最后一个声画区间；原结果只提供综合分数时，不会猜测单路方向。
+- 版本为 1 的精简摘要。可直接用 [演示 JSON](examples/detection-observation.demo.json) 试用。字段包括 `kind: regulation-observation`、`schemaVersion`、`source`、`start`、`end`、`audio`、`visual`，以及可选的 `combined` 和 `conflict`。`start/end` 是相对于源记录的秒数；`source` 是 `session`、`file` 或 `demo`；方向值见演示文件及 [观察解析](src/observation.js)。
+
+兼容性依据是 [原检测项目的公开提交](https://github.com/dianxingaoshou/emotion-assistant/tree/8b434246ead9195a6791b426c74558dee2923562) 中的两种导出结构。两端通过用户选取本地 JSON 对接。
 
 ## 记录、复测与偏好
 
@@ -71,7 +84,7 @@ npm run test:desktop
 npm run package:win
 ```
 
-配置好 `.env` 后可手动执行 `npm run test:live`：使用虚构情境，通过桌面和真实模型验证计划、反馈修订、偏好候选及感官引导，并验证安静休息使用本地固定卡。共约 4 次模型调用，会产生服务商 API 用量。该测试不在默认测试或 CI 中运行，报告保存在被 Git 忽略的 `.local/live-*/report.json`，不记录密钥。
+配置好 `.env` 后可手动执行 `npm run test:live`。使用虚构情境验证计划、反馈修订、偏好、感官引导和工作台三个阶段，共约 7 次模型调用。该测试会产生服务商 API 用量，不在默认测试或 CI 中运行。报告保存在被 Git 忽略的 `.local/live-*/report.json`。
 
 2026-11-28 已完成一次 DeepSeek Flash 真实联调：任务计划、按反馈缩小步骤、偏好候选、另外两种活动的计划生成均通过，单次测试响应约 0.9–1.9 秒（仅本轮观测，不是性能承诺）。语音合成服务尚未配置；以上验证只涵盖文本规划和桌面执行流程，不构成情绪调节效果评估。
 
@@ -81,4 +94,27 @@ GitHub Actions 运行检查、测试并构建 Windows 便携包。开发依赖�
 
 ## 当前版本边界
 
-这是可运行的第一版主方案，实现端到端工程流程并已通过 DeepSeek 文本模型真实联调；TTS 的真实服务配置、云服务器部署、授权音频库、更多对照评测仍待后续。一次自评下降不构成疗效或因果证据。本应用定位为日常支持练习。
+0.4.0 提供独立调节流程、情绪整理工作台和检测 JSON 导入。DeepSeek 文本流程已做真实 API 联调。云端语音 TTS 需单独配置。本应用定位为日常支持练习。
+
+## 相关论文与设计映射
+
+**主方案：云端规划、本地执行、用户反馈与即时／稍后复测。**
+
+| 论文 | 在本项目中可引用的内容 |
+| --- | --- |
+| Nahum-Shani et al. (2018), *Just-in-Time Adaptive Interventions (JITAIs) in Mobile Health: Key Components and Design Principles for Ongoing Health Behavior Support*, Annals of Behavioral Medicine. [DOI](https://doi.org/10.1007/s12160-016-9830-8) | 区分决策时点、可选干预、用于调整的信息和短期结果。可用于说明为何在用户确认需求和反馈后才调整活动。 |
+| Sui et al. (2026), *TEA-Bench: A Systematic Benchmarking of Tool-enhanced Emotional Support Dialogue Agent*, ACL. [原文与 PDF](https://aclanthology.org/2026.acl-long.2152/) | 工具增强情绪支持的过程评估。可借鉴其思路检查是否选对动作、工具是否执行，以及助手是否准确报告执行结果。 |
+| Amershi et al. (2019), *Guidelines for Human-AI Interaction*, CHI. [DOI](https://doi.org/10.1145/3290605.3300233) | 说明能力边界、提供纠正和退出、支持全局控制。对应即时停止、可忽略观察、模型失败后继续当前步骤。 |
+| Adiasto et al. (2022), *Music listening and stress recovery in healthy individuals: A systematic review with meta-analysis of experimental studies*, PLOS ONE. [开放全文](https://doi.org/10.1371/journal.pone.0270031) | 音乐聆听的总效应在该分析中未达统计显著。将其用于讨论个体差异和测试必要性，具体合成环境声需自行评估。 |
+| Gollwitzer & Sheeran (2006), *Implementation Intentions and Goal Achievement: A Meta-Analysis of Effects and Processes*, Advances in Experimental Social Psychology. [作者机构记录](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | 可作为行动卡具体化的理论参考，例如把「开始写报告」细化为在某个时点打开一张结果图并写一句观察。本文研究的是实施意图。 |
+| Yu et al. (2020), *CH-SIMS: A Chinese Multimodal Sentiment Analysis Dataset with Fine-grained Annotation of Modality*, ACL. [原文与 PDF](https://aclanthology.org/2020.acl-main.343/) | 检测侧背景。分别标注文字、声音与画面，支持报告中解释为什么应保留单路来源及分歧。 |
+
+**首选备用方案：情绪整理工作台。**
+
+| 论文 | 在本项目中可引用的内容 |
+| --- | --- |
+| Sharma et al. (2024), *Facilitating Self-Guided Mental Health Interventions Through Human-Language Model Interaction: A Case Study of Cognitive Restructuring*, CHI. [DOI](https://doi.org/10.1145/3613904.3642761) · [开放全文](https://arxiv.org/abs/2310.15461) | 最贴近工作台设计。可借鉴分阶段自助整理、允许采用模型候选或自己写，以及在使用后收集用户自评。 |
+| Sharma et al. (2023), *Cognitive Reframing of Negative Thoughts through Human-Language Model Interaction*, ACL. [原文与 PDF](https://aclanthology.org/2023.acl-long.555/) | 可用于设计候选表达的人工检查标准，例如是否贴合具体情境、容易理解、尊重用户原有体验。 |
+| Xiao et al. (2024), *HealMe: Harnessing Cognitive Reframing in Large Language Models for Psychotherapy*, ACL. [原文与 PDF](https://aclanthology.org/2024.acl-long.93/) | 可借鉴逐步探索其他理解及对重评内容的评估。缓一步保留用户修改、跳过与保留原想法的权利，定位为日常整理。 |
+
+上述论文提供设计依据、可比较的研究问题或检测侧背景。本项目使用原型测试和虚构情境验证功能，真人体验与效果有待独立验证。

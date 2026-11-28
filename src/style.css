@@ -12,3 +12,9 @@
 .recovery { background: #fcf2de; border-color: #e6d4ac; }
 .recovery .row, #media-controls .row { flex-wrap: wrap; }
 #voice-rate, #memory-filter { max-width: 310px; }
+.activity-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#observation-import summary { color: #275e4c; }
+#observation-import { margin-top: 0; }
+#organizer .row { flex-wrap: wrap; }
+.organizer-candidate { display:block; width:100%; text-align:left; margin-top:8px; line-height:1.7; }
+@media (max-width: 1100px) { .activity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

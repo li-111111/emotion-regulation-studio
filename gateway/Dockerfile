@@ -5,6 +5,7 @@ COPY src/core.js ./src/core.js
 COPY src/activity-intent.js ./src/activity-intent.js
 COPY src/goals.js ./src/goals.js
 COPY src/memory.js ./src/memory.js
+COPY src/organizer.js ./src/organizer.js
 COPY gateway/server.js ./gateway/server.js
 ENV HOST=0.0.0.0 PORT=8787
 USER node

@@ -6,7 +6,8 @@ const HELPFULNESS = ['helpful','same','worse','unsure'];
 export const ACTIVITIES = {
   task_split: {title: '任务拆解陪练', short: '找到能开始的一小步', icon: '↗'},
   break: {title: '声音休息', short: '给自己留一点安静', icon: '≈'},
-  grounding: {title: '简短语音引导', short: '把注意力带回此刻', icon: '◎'}
+  grounding: {title: '简短语音引导', short: '把注意力带回此刻', icon: '◎'},
+  organizer: {title: '整理一下这件事', short: '分开事实、想法与下一步', icon: '◇'}
 };
 // 程序合成的环境声，无第三方音乐版权依赖；不声称为自然录音。
 export const MEDIA = [

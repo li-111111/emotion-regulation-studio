@@ -3,15 +3,20 @@ import {quietRestPlan, stopFeedbackReason} from './activity-intent.js';
 import {AudioPlayer} from './audio.js';
 import {GOALS, goalFor, goalAnswers} from './goals.js';
 import {SCENES, relevantMemories, resolveScene, sceneLabel} from './memory.js';
+import {organizerPlan} from './organizer.js';
+import {mountOrganizer} from './organizer-ui.js';
+import {normalizeObservation, observationText} from './observation.js';
 const $=id=>document.getElementById(id), api=window.desktop;
 let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
 let suggestedNeed = null, acceptedNeed = null;
 let recovery = null, textOnly = false, spokenVersion = null, voiceAttempt = 0;
+let observation = null, adoptedObservation = false, observationRead = 0, pendingTaskAction = null;
 const activityChoices = {...ACTIVITIES, unsure: {title:'我还不确定', short:'先回答一个问题', icon:'?'}};
 const needs = {
   rest: {label:'先歇一歇', activity:'break', reason:'可以先留几分钟休息，手头的事暂时放一放。'},
   action: {label:'先做一小步', activity:'task_split', reason:'可以把卡点缩成眼前一个能开始的动作。'},
   attention: {label:'把注意力放回眼前', activity:'grounding', reason:'可以从看一眼周围的物品开始。'},
+  reflect: {label:'想理清一件事',activity:'organizer',reason:'可以分开写下发生的事、自己的理解和下一步。'},
   undecided: {label:'还是说不清', activity:'break', reason:'可以先安静休息一会儿，等准备好了再决定。'}
 };
 const player=new AudioPlayer(text=>{$('audio-status').textContent=text;});
@@ -19,6 +24,37 @@ speechSynthesis.getVoices();
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
 function safe(handler) { return async (...args)=>{try{await handler(...args);}catch(e){notice(e.message || '操作失败，请重试');}}; }
 function on(id,event,handler) { $(id).addEventListener(event,safe(handler)); }
+const organizerUI=mountOrganizer({api,getSession:()=>session,isCloud:()=>data.settings.cloud,
+  changed:async()=>{notice('');renderSession();await save();}, notify:notice,
+  finish:async action=>{pendingTaskAction=action;await end('completed','organizer_finished');}
+});
+function showObservation() {
+  $('observation-review').hidden=!observation;
+  $('observation-text').textContent=observation ? observationText(observation) : '';
+  $('observation-status').textContent=adoptedObservation?'已选用，只会写入本次活动记录。':'请先核对。这是源文件中的观察线索。';
+  $('adopt-observation').disabled=adoptedObservation || busy;
+  $('dismiss-observation').disabled=busy;
+  $('observation-file').disabled=busy;
+}
+function clearObservation() {
+  observationRead++;observation=null;adoptedObservation=false;
+  $('observation-file').value='';showObservation();
+}
+on('observation-file','change',async()=>{
+  const file=$('observation-file').files[0];
+  clearObservation();
+  const revision=observationRead;
+  if(!file)return;
+  if(file.size>10*1024*1024)throw Error('检测 JSON 超过 10 MB。请使用较短的结果文件或精简摘要。');
+  const content=await file.text();
+  if(revision!==observationRead)return;
+  let parsed;
+  try {parsed=JSON.parse(content.replace(/^\uFEFF/u,''));} catch {throw Error('检测文件不是有效的 JSON。');}
+  observation=normalizeObservation(parsed);
+  showObservation();notice('');
+});
+on('adopt-observation','click',()=>{if(observation && !busy){adoptedObservation=true;showObservation();}});
+on('dismiss-observation','click',clearObservation);
 function show(view) {
   if (view !== 'home' && session?.record.status === 'ready' && session.record.activity === 'break') player.stop();
   document.querySelectorAll('.view').forEach(e=>e.hidden=e.id!==view);
@@ -85,6 +121,7 @@ function renderSelection() {
     .filter(([,goal]) => goal.activity === selected).map(([id,goal]) => [id,goal.label])));
   if (goalFor(selected, previousGoal)) $('goal').value = previousGoal;
   updateSceneHint();
+  showObservation();
 }
 on('use-suggestion','click',()=>{
   const need = needs[suggestedNeed];
@@ -185,8 +222,12 @@ async function preparePlan(forceLocal=false){
   if (busy) return;
   clearRecovery();
   const c=context(), seq=++request; busy=true;notice('');renderSelection();$('cancel-plan').hidden=false;
-  try{const result=await plan(c,'',null,forceLocal);if(seq!==request)return;
+  const imported = adoptedObservation ? observation : null;
+  try{const result=c.activity==='organizer' ? {plan:organizerPlan(),source:'local'} : await plan(c,'',null,forceLocal);if(seq!==request)return;
     session=new Session(c,result.plan,result.source);
+    if (imported) session.record.observation=imported;
+    clearObservation();
+    if(c.activity==='organizer')session.record.workbench={facts:'',thought:'',perspective:'',perspectiveChoice:null,action:''};
     if (forceLocal) session.record.offlineMode = true;
     textOnly = false;spokenVersion = null;
     $('cloud-voice').checked = false;
@@ -215,7 +256,8 @@ function progressItems(record) {
 }
 function renderSession(){
   if(!session)return;const r=session.record, running=r.status==='running',ready=r.status==='ready', step=r.plan.steps[r.index];
-  $('session-source').textContent=r.source==='cloud'?'云端 AI 计划':'本地固定流程 · 非 AI 生成';
+  const organizing = r.activity==='organizer';
+  $('session-source').textContent=organizing?'整理工作台':r.source==='cloud'?'云端 AI 计划':'本地固定流程 · 非 AI 生成';
   $('step-label').textContent=ready?'等待你确认':`第 ${r.index+1} / ${r.plan.steps.length} 步`;
   $('step-title').textContent=ready?ACTIVITIES[r.activity].title:step.title;
   const goal = goalFor(r.activity, r.context.goalId);
@@ -225,13 +267,16 @@ function renderSession(){
   $('task-progress').hidden = !running || r.activity !== 'task_split';
   $('progress-list').replaceChildren(...progressItems(r));
   $('start').hidden=!ready;for(const id of ['next','skip','finish','feedback-box'])$(id).hidden=!running;
+  $('plan-actions').hidden=organizing && running;
+  if (organizing) $('feedback-box').hidden=true;
+  organizerUI.render(r);
   $('next').textContent=r.activity==='task_split'?'我完成了这一步':'这一步好了，继续';
   $('media-controls').hidden=!((running || ready) && r.activity==='break');
   $('preview-media').hidden=!ready;$('stop-preview').hidden=!ready;
   $('play-media').hidden=!running;$('stop-media').hidden=!running;
   $('preview-media').disabled=$('media').value==='quiet';
   $('voice-controls').hidden=!(running && r.activity==='grounding');
-  $('sound-controls').hidden=!((running && r.activity!=='task_split') || (ready && r.activity==='break'));
+  $('sound-controls').hidden=!((running && r.activity==='grounding') || ((running || ready) && r.activity==='break'));
   renderVoiceControls();
   $('edit-step').value=step.text;updateFeedbackButton();updateTimer();
 }
@@ -254,7 +299,7 @@ on('start','click',async()=>{
   await save();
   if(session===current && current.record.activity==='break')await playMedia();
 });
-function invalidate(){request++;busy=false;clearRecovery();api.cancel();voiceAttempt++;player.stop();}
+function invalidate(){request++;busy=false;clearRecovery();organizerUI.clearSuggestions();api.cancel();voiceAttempt++;player.stop();}
 async function end(status,reason){
   if(!session)return;
   elapsed();invalidate();session.finish(status,reason);
@@ -399,21 +444,45 @@ on('stop-voice','click',async()=>{
   }
 });
 on('cloud-voice','change',()=>stopSpeech('已选择语音来源，点击朗读后生效。'));
-function reset(){invalidate();session=null;$('feedback').value='';$('scene').value='auto';$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;renderSelection();}
+function reset(){
+  const handoff=pendingTaskAction;
+  if (handoff && session) previousActivity={id:session.record.id,rootId:session.record.rootId||session.record.id};
+  pendingTaskAction=null;
+  invalidate();session=null;$('feedback').value='';$('scene').value='auto';$('setup').hidden=false;$('session').hidden=true;$('assessment').hidden=true;
+  if (handoff) {
+    $('situation').value=handoff;$('tried').value='';$('preference').value='';$('pre').value='';
+    chooseActivity('task_split');
+  } else renderSelection();
+  return Boolean(handoff);
+}
 on('save-assessment','click',async()=>{
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');
   session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
   const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}
-  await save();reset();notice(note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');show('history');
+  await save();const handoff=reset();
+  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');show(handoff?'home':'history');
 });
-on('skip-assessment','click',async()=>{session.event('assessment_skipped');await save();reset();notice('已保留活动记录，后自评为空。');});
+on('skip-assessment','click',async()=>{
+  session.event('assessment_skipped');await save();const handoff=reset();
+  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':'已保留活动记录，后自评为空。');
+});
 on('retry-save','click',save);on('export','click',async()=>{if(await api.export())notice('记录已导出，不包含访问令牌。');});
 function renderHistory(){
   $('history-list').replaceChildren();if(!data.records.length)$('history-list').append(element('p','还没有记录。从一次小小的尝试开始吧。','empty'));
   for(const r of data.records){
     const card=element('article',undefined,'panel record');
-    card.append(element('div',new Date(r.createdAt).toLocaleString('zh-CN')+' · '+(r.source==='cloud'?'云端 AI':'本地固定流程'),'meta'),element('h3',ACTIVITIES[r.activity]?.title || r.activity),element('p',r.context.situation));
+    card.append(element('div',new Date(r.createdAt).toLocaleString('zh-CN')+' · '+(r.activity==='organizer'?'整理工作台':r.source==='cloud'?'云端 AI':'本地固定流程'),'meta'),element('h3',ACTIVITIES[r.activity]?.title || r.activity),element('p',r.context.situation));
+    if (r.observation) card.append(element('p',`已带入观察 · ${observationText(r.observation)}`,'muted'));
+    if (r.workbench) {
+      const summary=element('details');summary.append(element('summary','查看整理结果'));
+      const draft=r.workbench;
+      for (const [label,value] of [['已确认的事实',draft.facts],['当时的想法',draft.thought],['认可的表达',draft.perspective],['下一小步',draft.action]]) {
+        if(value)summary.append(element('p',`${label} · ${value}`));
+      }
+      if(draft.perspectiveChoice==='skipped')summary.append(element('p','已跳过其他表达。'));
+      card.append(summary);
+    }
     card.append(element('div',`${r.context.pre} → ${r.post===null?'未填写':r.post}`,'scores'));
     card.append(element('p',`状态：${({ready:'待开始',running:'进行中',completed:'已结束',cancelled:'已中止'})[r.status]} · ${(r.post===null?'没有后自评，不判断变化。':'本人自评变化，不代表因果效果。')}`,'muted'));
     const goal = goalFor(r.activity, r.context.goalId);

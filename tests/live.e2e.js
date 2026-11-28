@@ -1,4 +1,4 @@
-// 显式执行才调用真实模型（约4次）；不在 npm test 或 CI 中自动运行。
+// 显式执行才调用真实模型（约7次）；不在 npm test 或 CI 中自动运行。
 // 只使用下方虚构情境，测试档案与用户真实记录隔离；不输出密钥。
 import {_electron as electron, expect} from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -71,6 +71,30 @@ try {
     } else assert.equal(body.source,'cloud');
     record(activity==='break'?'local_quiet_rest':'real_grounding',start,{plan:body.plan});
   }
+  // 工作台从待核对摘要、两条候选表达进入行动，全部使用虚构资料。
+  await page.locator('[data-view="home"]').click();await page.locator('[data-activity="organizer"]').click();
+  await page.locator('#situation').fill('虚构测试：汇报时有一题没答上，老师请我补充数据来源。我担心自己准备得不够。');
+  await page.locator('#pre').selectOption('5');await page.locator('#plan').click();await page.locator('#start').click();
+  const requestSuggestion=async(stage,count)=>{
+    const start=performance.now();await page.locator('#organizer-suggest').click();
+    const candidates=page.locator('#organizer-suggestions button');
+    await expect(candidates).toHaveCount(count,{timeout:45000});
+    record('organizer_'+stage,start,{suggestions:await candidates.allTextContents()});
+    return candidates;
+  };
+  await requestSuggestion('summary',1);
+  await page.locator('#organizer-event').fill('汇报时有一个问题没答上，老师请我补充数据来源。');
+  await page.locator('#organizer-thought').fill('我担心老师觉得我准备得不够。');await page.locator('#organizer-continue').click();
+  await requestSuggestion('perspective',2);
+  await page.locator('#organizer-keep').click();
+  const suggested=await requestSuggestion('action',1);await suggested.first().click();
+  await page.screenshot({path:path.join(dir,'organizer-live.png'),fullPage:true});
+  await page.locator('#organizer-action').fill('找到图表的数据来源。');await page.locator('#organizer-continue').click();
+  await expect(page.locator('#goal-question')).toContainText('更清楚自己在意');
+  await page.locator('#post').selectOption('5');await page.locator('#helpfulness').selectOption('same');await page.locator('#save-assessment').click();
+  await expect.poll(async()=> (await page.evaluate(()=>window.desktop.load())).records[0].post).toBe(5);
+  const organized=(await page.evaluate(()=>window.desktop.load())).records[0];
+  assert.equal(organized.workbench.perspectiveChoice,'kept');assert.equal(organized.workbench.action,'找到图表的数据来源。');
   report.status='passed';
 } catch(error) {
   report.status='failed';

@@ -23,6 +23,17 @@ export const GOALS = {
     activity: 'grounding', label: '把注意力放回眼前',
     now: '和引导前相比，现在更容易把注意力放回眼前了吗？',
     later: '后来继续做事时，更容易把注意力放回眼前了吗？'
+  },
+  clarify: {
+    activity: 'organizer', label: '更清楚发生了什么、自己在意什么',
+    now: '整理后，你更清楚自己在意的是什么了吗？',
+    later: '后来再想到这件事时，你还能分清已确认的事实和自己的理解吗？'
+  },
+  organize_action: {
+    activity: 'organizer', label: '找到一个愿意尝试的下一步',
+    now: '整理后，你更清楚接下来愿意做什么了吗？',
+    later: '后来，你开始做选定的小动作了吗？',
+    laterAnswers: {yes:'做完了', some:'开始了，还没做完', no:'还没开始', unsure:'未选行动或不确定'}
   }
 };
 
