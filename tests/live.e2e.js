@@ -28,11 +28,13 @@ try {
   await page.getByText('设置已保存。',{exact:true}).waitFor();
   await page.locator('[data-view="home"]').click();
   await page.locator('#situation').fill(context.situation);await page.locator('#tried').fill(context.tried);await page.locator('#preference').fill(context.preference);
+  await page.locator('#scene').selectOption('report');
   await page.locator('#pre').selectOption('6');await page.locator('#duration').selectOption('300');
   let start=performance.now();await page.locator('#plan').click();await page.locator('#start').waitFor();
   assert.equal(await page.locator('#session-source').textContent(),'云端 AI 计划');
   let saved=await page.evaluate(()=>window.desktop.load());
   assert.equal(saved.records[0].context.goalId,'start_task');
+  assert.equal(saved.records[0].context.sceneId,'report');
   validatePlan(saved.records[0].plan,'task_split');record('desktop_real_plan',start,{plan:saved.records[0].plan});
   const initialPlan=JSON.stringify(saved.records[0].plan);
   await page.locator('#start').click();
@@ -55,6 +57,7 @@ try {
   await page.locator('#goal-result').selectOption('some');await page.locator('#save-assessment').click();
   await page.locator('#history .record').waitFor();saved=await page.evaluate(()=>window.desktop.load());
   assert.equal(saved.records[0].post,5);assert.equal(saved.records[0].goalOutcome,'some');assert.equal(saved.memories[0].confirmed,false);
+  assert.equal(saved.memories[0].sceneId,'report');
   // 验证安静休息走固定卡，感官注意走真实模型。
   for(const [activity,situation,preference] of [
     ['break','虚构测试：实验卡住，想休息三分钟。','不想听声音，只要安静休息。'],

@@ -2,7 +2,7 @@ const {app, BrowserWindow, ipcMain, dialog, safeStorage} = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 if (process.env.STUDIO_TEST_DATA) app.setPath('userData', path.resolve(process.env.STUDIO_TEST_DATA));
-let state, window, pending = new Set(), queue = Promise.resolve();
+let state, window, pending = new Map(), queue = Promise.resolve();
 const defaults = () => ({records: [], memories: [], settings: {gateway: 'http://127.0.0.1:8787', token: '', cloud: false, persist: false}});
 const dataPath = () => path.join(app.getPath('userData'), 'studio.json');
 function visible() { return {...state, settings: {...state.settings, token: '', hasToken: !!state.settings.token}}; }
@@ -18,15 +18,26 @@ async function remote(route, payload) {
   if (!state.settings.cloud) throw Error('请先在设置中允许云端处理');
   const url = new URL(state.settings.gateway);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw Error('远程网关必须使用 HTTPS');
-  const controller = new AbortController(); pending.add(controller);
-  const timeout = setTimeout(()=>controller.abort(), 45000);
+  const controller = new AbortController(); pending.set(controller, route);
+  const timeout = setTimeout(()=>controller.abort(new Error('网关响应超时')), 45000);
   try {
     const token = state.settings.token ? safeStorage.decryptString(Buffer.from(state.settings.token, 'base64')) : '';
-    const response = await fetch(new URL(route, url), {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})}, body: JSON.stringify(payload), signal: controller.signal});
+    let response;
+    try {
+      response = await fetch(new URL(route, url), {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})}, body: JSON.stringify(payload), signal: controller.signal});
+    } catch (error) {
+      if (controller.signal.aborted) throw controller.signal.reason;
+      throw Error('无法连接规划网关，请检查网关是否运行及网络连接', {cause:error});
+    }
     if (!response.ok) throw Error(`网关请求失败（${response.status}），请检查服务与配置`);
     const body = await response.text(); if (body.length > 12000000) throw Error('网关响应过大');
     return JSON.parse(body);
   } finally { clearTimeout(timeout); pending.delete(controller); }
+}
+function cancelRequests(route) {
+  for (const [controller, pendingRoute] of pending) {
+    if (!route || pendingRoute === route) controller.abort();
+  }
 }
 app.whenReady().then(async () => {
   state = defaults();
@@ -51,7 +62,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('plan', (_, payload) => remote('/plan', payload));
   ipcMain.handle('speech', (_, payload) => remote('/speech', payload));
   ipcMain.handle('memory', (_, payload) => remote('/memory', payload));
-  ipcMain.on('cancel', () => { for (const c of pending) c.abort(); pending.clear(); });
+  ipcMain.on('cancel', () => cancelRequests());
+  ipcMain.on('cancel-speech', () => cancelRequests('/speech'));
   ipcMain.handle('export', async () => {
     const result = await dialog.showSaveDialog(window, {defaultPath: 'regulation-records.json', filters:[{name:'JSON',extensions:['json']}]});
     if (result.canceled) return false;
@@ -63,4 +75,4 @@ app.whenReady().then(async () => {
   window.webContents.on('will-navigate', e=>e.preventDefault());
   await window.loadFile(path.join(__dirname,'../src/index.html'));
 });
-app.on('window-all-closed', () => { for (const c of pending) c.abort(); app.quit(); });
+app.on('window-all-closed', () => { cancelRequests(); app.quit(); });

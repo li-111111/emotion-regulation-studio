@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('desktop', {
   memory: data => ipcRenderer.invoke('memory', data),
   configure: data => ipcRenderer.invoke('configure', data),
   export: () => ipcRenderer.invoke('export'),
-  cancel: () => ipcRenderer.send('cancel')
+  cancel: () => ipcRenderer.send('cancel'),
+  cancelSpeech: () => ipcRenderer.send('cancel-speech')
 });
