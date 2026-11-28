@@ -76,16 +76,19 @@ try {
   await control('retry-cloud').click();await expect(control('recovery')).toBeVisible();
   await control('use-local').click();await expect(control('start')).toBeVisible();
   await expect.poll(async()=> (await state()).records[0]?.source).toBe('local');
-  await control('media').selectOption('brown');await control('preview-media').click();
+  await expect(control('media')).toHaveValue('piano');
+  await control('media').selectOption('guitar');await control('preview-media').click();
   await expect(control('audio-status')).toContainText('正在试听');
   await expect(control('audio-status')).toHaveText('试听结束，活动尚未开始',{timeout:8500});
   let record=(await state()).records[0];
-  assert.equal(record.status,'ready');assert.equal(record.elapsed,0);assert.equal(record.plan.mediaId,'quiet');
+  assert.equal(record.status,'ready');assert.equal(record.elapsed,0);assert.equal(record.plan.mediaId,'piano');
   assert.equal(record.events.some(e=>e.type==='media_previewed'),true);
   assert.equal(record.events.some(e=>e.type==='media_played'),false);
   await control('preview-media').click();await control('stop-preview').click();
   await expect(control('audio-status')).toHaveText('试听已停止，活动尚未开始');
-  await control('start').click();await expect(control('audio-status')).toHaveText('环境声正在播放');
+  await control('start').click();await expect(control('audio-status')).toHaveText('正在播放纯音乐');
+  await control('media').selectOption('piano');await control('play-media').click();
+  await expect.poll(async()=> (await state()).records[0].plan.mediaId).toBe('piano');
   await stopAndReset();
 
   // 使用测试音轨验证逐段回放和迟到语音中断。真实语音供应商另行验证。
@@ -93,6 +96,7 @@ try {
   await page.locator('[data-activity="grounding"]').click();
   await control('situation').fill('汇报前有点紧张，想看看眼前的东西');
   await control('plan').click();await control('start').click();
+  await expect(control('session-source')).toContainText('本地固定流程');
   await control('cloud-voice').check();await control('voice-rate').selectOption('0.8');
   const step=await control('step-text').textContent();
   await control('speak').click();
@@ -112,6 +116,11 @@ try {
   await control('skip').click();await expect(control('step-label')).toHaveText('第 2 / 3 步');
   await control('stop-voice').click();await expect(control('speak')).toHaveText('朗读这一段');
   await control('cloud-voice').uncheck();
+  await control('speak').click();
+  await expect(control('audio-status')).toHaveText('正在播放中文引导配音');
+  await expect.poll(async()=> (await state()).records[0].events.some(e=>e.type==='speech_requested' && e.mode==='recording')).toBe(true);
+  await control('edit-step').fill('可以看看手边的书。它是什么颜色的？现在休息一会儿。');
+  await control('save-step').click();
   const localChinese = await page.evaluate(()=>speechSynthesis.getVoices().some(v=>v.localService && /zh/i.test(v.lang)));
   await control('speak').click();
   if (localChinese) {

@@ -1,4 +1,5 @@
 import {goalFor, goalAnswer} from './goals.js';
+import {guidance} from './guidance.js';
 
 export const MAX_PLAN_STEPS = 5;
 const HELPFULNESS = ['helpful','same','worse','unsure'];
@@ -9,8 +10,9 @@ export const ACTIVITIES = {
   grounding: {title: '简短语音引导', short: '把注意力带回此刻', icon: '◎'},
   organizer: {title: '整理一下这件事', short: '分开事实、想法与下一步', icon: '◇'}
 };
-// 程序合成的环境声，无第三方音乐版权依赖；不声称为自然录音。
 export const MEDIA = [
+  {id: 'piano', title: '钢琴独奏 · Meditation Impromptu 02', description: '无歌词的舒缓钢琴曲'},
+  {id: 'guitar', title: '吉他与弦乐 · Windswept', description: '无歌词的吉他与弦乐曲'},
   {id: 'quiet', title: '安静休息', description: '无声音'},
   {id: 'brown', title: '柔和低频声', description: '程序合成、低沉、无人声'},
   {id: 'pink', title: '轻柔沙沙声', description: '程序合成、均匀、无人声'},
@@ -47,12 +49,12 @@ export function localPlan(context, feedback = '', currentPlan = null, currentSte
       steps = later.length ? later : [{title: '确认还剩什么', text: '记下一件还没解决的事。如果已经做到想做的部分，可以在这里结束。'}];
     }
   } else if (activity === 'grounding') {
-    steps = [{title: '看看身边', text: '如果愿意，看看身边一件物品，留意它的颜色或形状。保持睁眼就可以。准备好后再点下一步。'},
-    {title: '感受接触', text: '留意脚与地面，或身体与椅子的接触。选择一种舒适的感觉，也可以跳过。'},
-    {title: '回到此刻', text: '看一看现在的环境，按自己的节奏决定接下来做什么。不需要马上感觉好起来。'}];
+    steps = guidance.map(({title,text}) => ({title,text}));
   } else steps = [{title: '留一点休息时间', text: '暂时放下手头任务，选择舒服的姿势。声音可以随时切换或关闭，时间到了也由你决定何时结束。'}];
   if (/少说|太啰嗦/.test(feedback)) steps = steps.map(s => ({...s, text: s.text.split('。')[0] + '。'}));
-  return {activity, mediaId: 'quiet', reason: '本地固定流程，不代表大模型理解或生成。' + (situation ? '可以直接修改步骤内容。' : ''), steps};
+  const defaultMedia = activity === 'break' && context.goalId !== 'reduce_sound' ? 'piano' : 'quiet';
+  const mediaId = activity === 'break' ? currentPlan?.mediaId ?? defaultMedia : 'quiet';
+  return {activity, mediaId, reason: '本地固定流程，不代表大模型理解或生成。' + (situation ? '可以直接修改步骤内容。' : ''), steps};
 }
 export class Session {
   constructor(context, plan, source = 'local') {

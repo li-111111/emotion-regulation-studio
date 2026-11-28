@@ -34,6 +34,7 @@
 <div class="two-col"><div><label for="tried">已经尝试过什么 <span>选填</span></label><input id="tried" maxlength="2000" placeholder="比如：查过资料，但还不知道从哪写"></div><div><label for="preference">希望怎样陪你 <span>选填</span></label><input id="preference" maxlength="2000" placeholder="比如：少说一点、不要雨声"></div></div>
 <div class="two-col"><div><label for="duration">这次留多少时间</label><select id="duration"><option value="180">3 分钟 · 短暂调整</option><option value="300">5 分钟 · 慢慢开始</option><option value="600">10 分钟 · 做一点事情</option></select></div><div><label for="pre">此刻的困扰程度</label><select id="pre"><option value="">请选择 0–10，完全由你判断</option></select></div></div>
 <div id="goal-picker"><label for="goal">本次调节目标</label><select id="goal"></select></div>
+<div id="guidance-choice" hidden><label for="guidance-source">引导内容</label><select id="guidance-source"><option value="recorded">内置中文配音 · 三段感官练习</option><option value="personalized">按本次情境生成引导</option></select></div>
 <label for="scene">本次情境 <span>用于匹配已确认的偏好</span></label><select id="scene"></select><p id="scene-match" class="muted" aria-live="polite"></p>
 <div class="form-bottom"><small id="privacy-caption">当前输入仅在本次使用中保留。</small><button id="plan" class="primary">准备本次计划 <span>→</span></button><button id="cancel-plan" hidden>取消请求</button></div>
 </div></div>
@@ -57,6 +58,7 @@
 </div>
 <section id="task-progress" aria-labelledby="progress-heading" hidden><h3 id="progress-heading">任务进度</h3><ol id="progress-list"></ol></section>
 <div id="media-controls" hidden><label for="media">声音选择</label><select id="media"></select>
+<small>两首纯音乐由 Kevin MacLeod 创作（incompetech.com），按 CC BY 4.0 使用。</small>
 <div class="row"><button id="preview-media">试听 5 秒</button><button id="stop-preview">停止试听</button><button id="play-media">播放 / 切换声音</button><button id="stop-media">关闭声音</button></div>
 </div>
 <div id="voice-controls" hidden>
@@ -74,5 +76,5 @@
 <section id="history" class="view" hidden><div class="intro"><span class="eyebrow">YOUR OWN PACE</span><h1>每一次尝试，都有记录。</h1><p>自评属于你的体验；缺少复测时，不推断改善。</p></div><div class="row"><button id="export">导出记录</button><button id="retry-save" hidden>重试保存</button></div><div id="history-list"></div></section>
 <section id="memory" class="view" hidden><div class="intro"><span class="eyebrow">WHAT WORKS FOR YOU</span><h1>让陪伴更合你的习惯。</h1><p>每条偏好适用于你确认的情境和活动。你可以修改适用范围、取消确认或删除。</p></div><label for="memory-filter">按情境查看偏好</label><select id="memory-filter"></select><div id="memory-list"></div></section>
 <section id="settings" class="view" hidden><div class="intro"><span class="eyebrow">YOU ARE IN CONTROL</span><h1>连接与隐私</h1><p>分别决定是否使用云端、是否在本机保存记录。</p></div><div class="panel"><label for="gateway">规划网关地址</label><input id="gateway" placeholder="http://127.0.0.1:8787"><label for="token">网关访问令牌 <span>不是模型供应商 API Key；留空保留已有令牌</span></label><input type="password" id="token" autocomplete="off"><label class="check"><input id="clear-token" type="checkbox">清除已保存的网关令牌</label><label class="check"><input id="cloud" type="checkbox">允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商</label><label class="check"><input id="persist" type="checkbox">允许在本机保存活动内容、反馈和偏好（关闭后清除磁盘上的这些记录，本次内存仍可查看）</label><p class="muted">供应商密钥仅配置在服务端 .env。未启用云端时使用明确标记的固定流程。此版本不采集摄像头或麦克风。</p><button id="save-settings" class="primary">保存设置</button></div></section>
-<footer>一点空间，一小步行动。<span>缓一步 / 0.4</span></footer></main>
+<footer>一点空间，一小步行动。<span>缓一步 / 0.5</span></footer></main>
 <script src="app.js" type="module"></script></body></html>

@@ -1,4 +1,7 @@
+import {guidance} from './guidance.js';
+
 const PREVIEW_SECONDS = 5;
+const tracks = {piano:'meditation-impromptu-02', guitar:'windswept'};
 
 export class AudioPlayer {
   constructor(status) {
@@ -13,6 +16,9 @@ export class AudioPlayer {
 
   stop(message = '声音已停止') {
     this.generation++;
+    clearInterval(this.fadeTimer);
+    clearTimeout(this.pauseTimer);
+    this.musicEnvelope = 1;
     speechSynthesis.cancel();
     if (this.voice) {
       this.voice.pause();
@@ -36,7 +42,42 @@ export class AudioPlayer {
   setVolume(volume) {
     this.volume = volume;
     if (this.gain) this.gain.gain.value = volume;
-    if (this.voice) this.voice.volume = volume;
+    if (this.voice) this.voice.volume = volume * (this.musicEnvelope ?? 1);
+  }
+
+  async playMusic(id, preview) {
+    const generation = this.generation;
+    const music = new Audio(new URL('./media/' + tracks[id] + '.ogg', import.meta.url).href);
+    this.voice = music;
+    this.musicEnvelope = 0;
+    music.volume = 0;
+    music.loop = !preview;
+    // 试听从旋律已经展开的位置开始，正式休息从曲首开始。
+    if (preview) music.currentTime = 12;
+    music.onerror = () => {
+      if (generation === this.generation) this.stop('曲目读取失败，请换一首或选择安静休息。');
+    };
+    try {
+      await music.play();
+    } catch {
+      if (generation === this.generation) this.stop('曲目无法播放，请换一首或选择安静休息。');
+      return false;
+    }
+    if (generation !== this.generation) return false;
+    const start = performance.now();
+    this.fadeTimer = setInterval(() => {
+      if (generation !== this.generation) return;
+      const elapsed = (performance.now() - start) / 1000;
+      if (preview && elapsed >= PREVIEW_SECONDS) {
+        this.stop('试听结束，活动尚未开始');
+        return;
+      }
+      this.musicEnvelope = Math.min(1, elapsed / 0.4, preview ? (PREVIEW_SECONDS - elapsed) / 0.4 : 1);
+      music.volume = this.volume * this.musicEnvelope;
+      if (!preview && this.musicEnvelope === 1) clearInterval(this.fadeTimer);
+    }, 40);
+    this.status(preview ? '正在试听（5 秒），活动尚未开始' : '正在播放纯音乐');
+    return true;
   }
 
   async play(id, {preview = false} = {}) {
@@ -45,6 +86,7 @@ export class AudioPlayer {
       this.status(preview ? '安静模式不会播放声音' : '安静休息中');
       return true;
     }
+    if (Object.hasOwn(tracks, id)) return this.playMusic(id, preview);
 
     const generation = this.generation;
     const context = new AudioContext();
@@ -122,25 +164,54 @@ export class AudioPlayer {
         throw error;
       }
     } else {
-      const voice = speechSynthesis.getVoices().find(voice => voice.localService && /zh/i.test(voice.lang));
+      const clip = guidance.find(step => step.text === text)?.clip;
+      if (clip) {
+        const recording = new Audio(new URL('./media/guide-' + clip + '.ogg', import.meta.url).href);
+        this.voice = recording;
+        recording.volume = this.volume;
+        recording.playbackRate = rate;
+        recording.onended = ended;
+        recording.onerror = () => {
+          if (generation === this.generation) this.status('引导音频无法播放，当前步骤仍可阅读。');
+        };
+        await recording.play();
+        if (generation !== this.generation) return false;
+        this.status('正在播放中文引导配音');
+        return 'recording';
+      }
+      const voices = speechSynthesis.getVoices().filter(v => v.localService && /^zh/i.test(v.lang));
+      const mandarin = voices.filter(v => !/HK|yue/i.test(v.lang));
+      const voice = mandarin.find(v => /natural|neural|premium|自然/i.test(v.name)) || mandarin[0] || voices[0];
       if (!voice) {
         this.status('未找到本机中文语音，当前步骤仍可阅读。');
         return false;
       }
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = voice.lang;
-      utterance.voice = voice;
-      utterance.rate = rate;
-      utterance.volume = this.volume;
-      utterance.onstart = () => {
-        if (generation === this.generation) this.status('正在播放系统语音');
-      };
-      utterance.onend = ended;
-      utterance.onerror = () => {
-        if (generation === this.generation) this.status('语音播放中断，文字仍可使用');
+      const sentences = text.match(/[^。！？!?；;\n]+[。！？!?；;]*|[。！？!?；;]+/gu) || [text];
+      const readSentence = index => {
+        if (generation !== this.generation) return;
+        const phrase = sentences[index];
+        const utterance = new SpeechSynthesisUtterance(phrase);
+        utterance.lang = voice.lang;
+        utterance.voice = voice;
+        const question = /[?？]/u.test(phrase);
+        utterance.rate = rate * (question ? 0.94 : 0.97);
+        utterance.pitch = question ? 1.06 : 1;
+        utterance.volume = this.volume;
+        utterance.onstart = () => {
+          if (generation === this.generation) this.status('正在播放系统语音');
+        };
+        utterance.onend = () => {
+          if (generation !== this.generation) return;
+          if (index + 1 === sentences.length) ended();
+          else this.pauseTimer = setTimeout(() => readSentence(index + 1), question ? 700 : 400);
+        };
+        utterance.onerror = () => {
+          if (generation === this.generation) this.status('语音播放中断，文字仍可使用');
+        };
+        speechSynthesis.speak(utterance);
       };
       this.status('正在朗读当前一段…');
-      speechSynthesis.speak(utterance);
+      readSentence(0);
     }
     return true;
   }

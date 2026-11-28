@@ -1,6 +1,8 @@
-# 缓一步 0.4.0 项目交接
+# 缓一步 · 项目交接
 
-交接日期为 2026-11-28。已核查的应用代码为 [3dc90d5](https://github.com/li-111111/emotion-regulation-studio/tree/3dc90d5cebc2b7f80dd6d9bcbdbdc092248843e1)。首次接手可以先运行桌面程序，按下表走完一个情景，再按负责的模块阅读代码和论文。
+当前版本为 **0.5.0**。声音休息新增钢琴独奏与吉他弦乐两首完整录音，简短引导默认使用三段内置中文配音；个性化云端引导仍可在准备时选择。[音频来源与授权](src/media/CREDITS.md)。
+
+以下初次交接和基线报告日期为 2026-11-28，基线应用代码为 [3dc90d5](https://github.com/li-111111/emotion-regulation-studio/tree/3dc90d5cebc2b7f80dd6d9bcbdbdc092248843e1)。首次接手可以先运行桌面程序，按下表走完一个情景，再按负责的模块阅读代码和论文。
 
 ## 项目现在能做什么
 
@@ -27,7 +29,7 @@
    ```
 
 2. 首次演示可直接走本地流程。需要 DeepSeek 时，在项目目录执行 `Copy-Item .env.example .env`（首次配置），在本机编辑器内填写自己的 `MODEL_API_KEY`，核对 `MODEL_BASE_URL` 和 `MODEL_NAME`。交接版本联调用的模型标识为 `deepseek-flash`。在第二个终端执行 `npm.cmd run gateway` 并保持运行。在桌面「连接与隐私」填入 `http://127.0.0.1:8787`，勾选「允许将本次情境、自评、反馈及最多三条相关已确认偏好发送到此网关及模型服务商」，保存设置。网关令牌栏只在网关配置了 `GATEWAY_TOKEN` 时填写相同的令牌。
-3. 演示跨重启复测时，在「连接与隐私」单独勾选本机保存。复测入口在「记录与复测」。打包请执行 `npm.cmd run package:win`，生成的 `dist/缓一步 0.4.0.exe` 可供 Windows 离线体验。需要云端时仍需可访问的规划网关。构建目录、本机密钥、个人活动记录和测试档案均不随源码交接。[配置模板](.env.example) · [构建工作流](.github/workflows/ci.yml)
+3. 演示跨重启复测时，在「连接与隐私」单独勾选本机保存。复测入口在「记录与复测」。打包请执行 `npm.cmd run package:win`，生成的 `dist/缓一步 0.5.0.exe` 可供 Windows 离线体验。需要云端时仍需可访问的规划网关。构建目录、本机密钥、个人活动记录和测试档案均不随源码交接。[配置模板](.env.example) · [构建工作流](.github/workflows/ci.yml)
 
 ## 接下来维护哪部分代码
 
@@ -38,7 +40,7 @@
 | 工作台候选内容、分阶段校验、回退修改 | [工作台数据与校验](src/organizer.js) · [工作台界面](src/organizer-ui.js) · [网关的 /organize](gateway/server.js) |
 | 检测摘要、情境偏好、本地数据和授权 | [摘要解析](src/observation.js) · [偏好匹配](src/memory.js) · [Electron 主进程](desktop/main.cjs) |
 
-## 交接核查结果
+## 0.4.0 交接基线核查结果
 
 | 范围 | 证据与结果 |
 | --- | --- |

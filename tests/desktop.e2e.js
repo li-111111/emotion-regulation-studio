@@ -76,7 +76,7 @@ try{
   server.on('request', req=>{if(req.method==='POST' && req.url==='/plan')planRequests++;});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   await page.locator('[data-view="settings"]').click();await page.locator('#gateway').fill(`http://127.0.0.1:${server.address().port}`);await page.locator('#cloud').check();await page.locator('#save-settings').click();
-  await page.locator('[data-view="home"]').click();await page.locator('[data-activity="grounding"]').click();await page.locator('#plan').click();await page.locator('#start').click();
+  await page.locator('[data-view="home"]').click();await page.locator('[data-activity="grounding"]').click();await page.locator('#guidance-source').selectOption('personalized');await page.locator('#plan').click();await page.locator('#start').click();
   assert.equal(await page.locator('#session-source').textContent(),'云端 AI 计划');
   delay=true;await page.locator('#feedback').fill('少说一点');await page.locator('#adjust').click();
   await expect.poll(()=>planRequests).toBe(2);

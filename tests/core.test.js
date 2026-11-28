@@ -19,6 +19,16 @@ test('组合句中的不适和停止可本地处理，否定、假设、引用�
   }
 });
 
+test('本地休息预选钢琴，减少打扰预选静音，修订保留用户已选的音轨', () => {
+  const rest = {...context, activity:'break', goalId:'recover'};
+  const plan = localPlan(rest);
+  assert.equal(plan.mediaId, 'piano');
+  for (const mediaId of ['guitar', 'quiet', 'waves']) {
+    assert.equal(localPlan(rest, '请少说一点', {...plan, mediaId}).mediaId, mediaId);
+  }
+  assert.equal(localPlan({...rest, goalId:'reduce_sound'}).mediaId, 'quiet');
+});
+
 test('明确只想安静时使用一张纯休息卡，普通环境声选择仍可继续', () => {
   const rest = {...context, activity:'break', situation:'写代码累了', preference:'可以试试低沉的背景声'};
   assert.equal(quietRestPlan(rest), null);

@@ -116,6 +116,7 @@ function renderSelection() {
   }
   $('plan').disabled = unresolved || busy;
   $('goal-picker').hidden = unresolved;
+  updatePlanningCaption();
   const previousGoal = $('goal').value;
   fillSelect($('goal'), Object.fromEntries(Object.entries(GOALS)
     .filter(([,goal]) => goal.activity === selected).map(([id,goal]) => [id,goal.label])));
@@ -158,9 +159,17 @@ function settingsUI(){
   $('gateway').value=data.settings.gateway;$('cloud').checked=data.settings.cloud;$('persist').checked=data.settings.persist;
   $('token').placeholder=data.settings.hasToken?'已有加密令牌，留空保留':'没有令牌';
   $('mode-badge').textContent=data.settings.cloud?'云端规划已启用':'本地固定流程';
-  $('privacy-caption').textContent=(data.settings.cloud?'生成计划时会向已配置网关发送本次情境。':'当前使用本地固定流程。')+(data.settings.persist?'记录保存在本机。':'记录仅在本次使用中保留。');
+  updatePlanningCaption();
   updateSceneHint();
 }
+function updatePlanningCaption() {
+  const chooseGuidance = data.settings.cloud && selected === 'grounding';
+  $('guidance-choice').hidden = !chooseGuidance;
+  const recorded = chooseGuidance && $('guidance-source').value === 'recorded';
+  const planInfo = recorded ? '内置配音练习在本机准备。' : data.settings.cloud ? '已允许使用规划网关。' : '当前使用本地固定流程。';
+  $('privacy-caption').textContent = planInfo + (data.settings.persist ? '记录保存在本机。' : '记录仅在本次使用中保留。');
+}
+on('guidance-source','change',updatePlanningCaption);
 on('save-settings','click',async()=>{
   invalidate();renderSelection();$('cancel-plan').hidden=true;
   data.settings=await api.configure({gateway:$('gateway').value,token:$('token').value,clearToken:$('clear-token').checked,cloud:$('cloud').checked,persist:$('persist').checked});
@@ -222,6 +231,7 @@ async function preparePlan(forceLocal=false){
   if (busy) return;
   clearRecovery();
   const c=context(), seq=++request; busy=true;notice('');renderSelection();$('cancel-plan').hidden=false;
+  if (c.activity === 'grounding' && $('guidance-source').value === 'recorded') forceLocal = true;
   const imported = adoptedObservation ? observation : null;
   try{const result=c.activity==='organizer' ? {plan:organizerPlan(),source:'local'} : await plan(c,'',null,forceLocal);if(seq!==request)return;
     session=new Session(c,result.plan,result.source);
@@ -425,7 +435,7 @@ on('speak','click',async()=>{
     if (!started || session!==current || !current.matches(token) || attempt!==voiceAttempt) return;
     spokenVersion=current.record.version;
     renderVoiceControls();
-    current.event('speech_requested',{mode:cloud?'cloud':'system',rate,index:current.record.index});
+    current.event('speech_requested',{mode:cloud?'cloud':started==='recording'?'recording':'system',rate,index:current.record.index});
     await save();
   } catch (error) {
     if (session!==current || !current.matches(token) || attempt!==voiceAttempt) return;
