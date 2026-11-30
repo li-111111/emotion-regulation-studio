@@ -7,6 +7,7 @@ import {goalFor} from '../src/goals.js';
 import {sceneLabel} from '../src/memory.js';
 import {organizerRequest, organizerSuggestions} from '../src/organizer.js';
 import {dialogueRequest, dialogueResult} from '../src/dialogue.js';
+import {supportGuide} from './support-guide.js';
 
 const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新说的话优先，检测摘要、历史和活动卡只提供背景。理解「A先不管了，我想说B」为搁置A、改聊B。用户明确换到另一件事时，topicChanged=true，situation 只概括用户亲口说的新情境，回复聚焦于新话题。用户还在聊同一件事时才补充已有情境，不添加猜测。
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
@@ -93,7 +94,7 @@ export function createGateway(env = process.env, fetcher = fetch) {
         const response = await fetcher((env.MODEL_BASE_URL || 'https://api.deepseek.com').replace(/\/$/,'')+'/chat/completions',{
           method:'POST', signal:abort.signal, headers:{Authorization:'Bearer '+env.MODEL_API_KEY,'Content-Type':'application/json'},
           body:JSON.stringify({...modelOptions(env),temperature:0.4,max_tokens:650,response_format:{type:'json_object'},
-            messages:[{role:'system',content:DIALOGUE_PROMPT},{role:'user',content:JSON.stringify(input)}]})
+            messages:[{role:'system',content:DIALOGUE_PROMPT+'\n'+supportGuide(input.preference)},{role:'user',content:JSON.stringify(input)}]})
         });
         if (!response.ok) return send(502,{error:'Model provider rejected request'});
         const output = await response.json();

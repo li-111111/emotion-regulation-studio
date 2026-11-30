@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGateway} from '../gateway/server.js';
+
+test('倾诉和求建议走同一网关；示范与用户发言分开，生成依据不返回桌面',async t=>{
+  const calls=[];
+  const server=createGateway({MODEL_API_KEY:'test'},async (_url,options)=>{
+    calls.push(JSON.parse(options.body).messages);
+    return Response.json({choices:[{message:{content:JSON.stringify({action:'support',reply:'好，我听着。',evidence:['测试文本'],calculation:'内部依据'})}}]});
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>new Promise(r=>server.close(r)));
+  for(const preference of ['listen','ideas']){
+    const res=await fetch('http://127.0.0.1:'+server.address().port+'/dialogue',{method:'POST',body:JSON.stringify({phase:'choose',preference,text:'测试文本',recent:[]})});
+    assert.equal(res.status,200);
+    const data=await res.json();
+    assert.equal(data.reply,'好，我听着。');
+    assert.equal(data.evidence,undefined);
+    assert.equal(data.calculation,undefined);
+  }
+  assert.doesNotMatch(calls[0][0].content,/求办法且已有硬约束/);
+  assert.match(calls[1][0].content,/求办法且已有硬约束/);
+  assert.doesNotMatch(calls[0][0].content,/测试文本/);
+  assert.equal(JSON.parse(calls[0][1].content).text,'测试文本');
+});
