@@ -46,3 +46,25 @@ test('纯事件邀请用户继续，未出现在输入中的事物不能进入�
     if(eventOnly) assert.equal(data.situation,text);
   }
 });
+
+test('感受可以直接回应，缘由须来自当前话题的用户发言',async t=>{
+  const text='结果出来了，我松了口气。';
+  const reply='是因为奶奶也能来了。';
+  const server=createGateway({MODEL_API_KEY:'test'},async()=>Response.json({choices:[{message:{
+    content:JSON.stringify({action:'support',feelingQuote:'松了口气',causeQuote:'奶奶也能来',reply,situation:reply})
+  }}]}));
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>new Promise(r=>server.close(r)));
+  for(const role of ['assistant','user']){
+    const res=await fetch('http://127.0.0.1:'+server.address().port+'/dialogue',{method:'POST',
+      body:JSON.stringify({phase:'choose',text,recent:[{role,text:'奶奶也能来。'}]})});
+    assert.equal(res.status,200);
+    const data=await res.json();
+    if(role==='user') assert.equal(data.reply,reply);
+    else {
+      assert.match(data.reply,/松了口气/u);
+      assert.doesNotMatch(data.reply,/奶奶/u);
+      assert.equal(data.situation,text);
+    }
+  }
+});

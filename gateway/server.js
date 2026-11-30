@@ -108,6 +108,19 @@ export function createGateway(env = process.env, fetcher = fetch) {
           result.reply = hasSubject ? `说到${subject}，${invitation}` : invitation;
           // 新话题和首轮只以用户原话作为摘要，避免模型猜测进入之后的对话。
           if (result.topicChanged || !input.situation) result.situation = input.text.slice(0,400);
+        } else if (input.phase === 'choose' && input.preference !== 'ideas' && result.action === 'support'
+          && typeof raw.feelingQuote === 'string' && raw.feelingQuote.length > 0 && raw.feelingQuote.length <= 36
+          && input.text.includes(raw.feelingQuote)) {
+          const sources = [input.text,...(result.topicChanged ? [] : input.recent.filter(row=>row.role==='user').map(row=>row.text))];
+          const cause = typeof raw.causeQuote === 'string' ? raw.causeQuote.trim() : '';
+          const confirmedSource = cause && sources.some(text=>text.includes(cause));
+          const tentative = confirmedSource && /可能|也许|说不准|会不会|或许|大概/u.test(cause);
+          if (!confirmedSource || tentative) {
+            const invitation = input.preference === 'listen' ? '你慢慢说，我听着。' : '你想多说一点的话，我听着。';
+            result.reply = tentative ? `你提到「${raw.feelingQuote}」，也在想「${cause}」。` : `你说「${raw.feelingQuote}」。${invitation}`;
+            const previous = result.topicChanged ? '' : input.situation;
+            result.situation = [previous,input.text].filter(Boolean).join(' ').slice(-400);
+          }
         }
         return send(200,result);
       }
