@@ -98,7 +98,18 @@ export function createGateway(env = process.env, fetcher = fetch) {
         });
         if (!response.ok) return send(502,{error:'Model provider rejected request'});
         const output = await response.json();
-        return send(200,dialogueResult(JSON.parse(output.choices[0].message.content),input));
+        const raw = JSON.parse(output.choices[0].message.content);
+        const result = dialogueResult(raw,input);
+        if (raw.eventOnly === true && ['support','clarify'].includes(raw.action) && input.phase === 'choose') {
+          const subject = raw.eventSubject;
+          const hasSubject = typeof subject === 'string' && subject.length > 0 && subject.length <= 16
+            && input.text.includes(subject) && !/[，。！？；\r\n]/u.test(subject);
+          const invitation = input.preference === 'listen' ? '你慢慢说，我听着。' : '你想从哪儿说起？';
+          result.reply = hasSubject ? `说到${subject}，${invitation}` : invitation;
+          // 新话题和首轮只以用户原话作为摘要，避免模型猜测进入之后的对话。
+          if (result.topicChanged || !input.situation) result.situation = input.text.slice(0,400);
+        }
+        return send(200,result);
       }
       if (req.url === '/organize') {
         let input;
