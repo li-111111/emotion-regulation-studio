@@ -7,7 +7,7 @@ import {goalFor} from '../src/goals.js';
 import {sceneLabel} from '../src/memory.js';
 import {organizerRequest, organizerSuggestions} from '../src/organizer.js';
 import {dialogueRequest, dialogueResult} from '../src/dialogue.js';
-import {supportGuide} from './support-guide.js';
+import {reflectFeeling, supportGuide} from './support-guide.js';
 
 const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新说的话优先，检测摘要、历史和活动卡只提供背景。理解「A先不管了，我想说B」为搁置A、改聊B。用户明确换到另一件事时，topicChanged=true，situation 只概括用户亲口说的新情境，回复聚焦于新话题。用户还在聊同一件事时才补充已有情境，不添加猜测。
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
@@ -116,10 +116,24 @@ export function createGateway(env = process.env, fetcher = fetch) {
           const confirmedSource = cause && sources.some(text=>text.includes(cause));
           const tentative = confirmedSource && /可能|也许|说不准|会不会|或许|大概/u.test(cause);
           if (!confirmedSource || tentative) {
-            const invitation = input.preference === 'listen' ? '你慢慢说，我听着。' : '你想多说一点的话，我听着。';
-            result.reply = tentative ? `你提到「${raw.feelingQuote}」，也在想「${cause}」。` : `你说「${raw.feelingQuote}」。${invitation}`;
+            result.reply = tentative ? `你提到「${raw.feelingQuote}」，也在想「${cause}」。` : reflectFeeling(input,raw.feelingQuote);
             const previous = result.topicChanged ? '' : input.situation;
             result.situation = [previous,input.text].filter(Boolean).join(' ').slice(-400);
+          }
+        }
+        // 当整句只是在解释自己的打算，保留原话里的意向和限制。
+        // 含问题、后续结果或其他分句时，交给完整的对话处理。
+        if (input.phase === 'choose' && input.preference !== 'ideas' && result.action === 'support') {
+          const explanation = /^(?:是?因为|主要是)我([^我你，,。！？!?；;\n]{0,8}?(?:打算|希望|准备|想(?:要)?)(?!听|说|聊|问|知道|请教)[^我你，,。！？!?；;\n]{1,55})[。.]?$/u.exec(input.text);
+          if (explanation) {
+            const reflection = `原来是这样，你${explanation[1]}。`;
+            if (raw.everydayIntention === true) result.reply = reflection;
+            else {
+              // 模型偶尔漏标计划。只去掉擅自断言障碍已经消失的句子，保留其余回应。
+              const sentences = result.reply.match(/[^。！？!?]+[。！？!?]*/gu) ?? [];
+              result.reply = sentences.filter(sentence=>!/(?:不用|不必|无需)再|再也不用|(?:能|来得及)按时|一定(?:能|赶得上)|两头(?:赶|跑|为难)|(?:总算|终于|可以|能)(?:先)?放下/u.test(sentence)).join('') || reflection;
+            }
+            result.situation = [result.topicChanged ? '' : input.situation,input.text].filter(Boolean).join(' ').slice(-400);
           }
         }
         return send(200,result);

@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGateway} from '../gateway/server.js';
+import {reflectFeeling} from '../gateway/support-guide.js';
+
+test('倾听保留原句中的否定和程度，连续回应不重复邀请，尊重不想解释',()=>{
+  const input={text:'看到公告我并没有觉得失落。',preference:'listen',recent:[]};
+  assert.equal(reflectFeeling(input,'失落'),'看到公告，你并没有觉得失落。我听着。');
+  input.recent=[{role:'assistant',text:'我听着。'}];
+  assert.equal(reflectFeeling(input,'失落'),'看到公告，你并没有觉得失落。');
+  input.text='我有点开心，不想解释。';
+  assert.equal(reflectFeeling(input,'有点开心'),'你有点开心。我们先不追问为什么。');
+});
 
 test('倾诉和求建议走同一网关；示范与用户发言分开，生成依据不返回桌面',async t=>{
   const calls=[];
@@ -66,5 +76,23 @@ test('感受可以直接回应，缘由须来自当前话题的用户发言',asy
       assert.doesNotMatch(data.reply,/奶奶/u);
       assert.equal(data.situation,text);
     }
+  }
+});
+
+test('单句解释打算时，网关不会把愿望改写成已经办到',async t=>{
+  let everydayIntention=true;
+  const server=createGateway({MODEL_API_KEY:'test'},async()=>Response.json({choices:[{message:{
+    content:JSON.stringify({action:'support',everydayIntention,reply:'你一定能按时赶回去。',situation:'已经赶回家了。'})
+  }}]}));
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>new Promise(r=>server.close(r)));
+  for(const text of ['是因为我那天想赶回家给猫喂药。','因为我希望明天见到她。']){
+    const res=await fetch('http://127.0.0.1:'+server.address().port+'/dialogue',{method:'POST',
+      body:JSON.stringify({phase:'choose',text,recent:[]})});
+    assert.equal(res.status,200);
+    const data=await res.json();
+    assert.doesNotMatch(data.reply,/一定|已经|按时/u);
+    assert.equal(data.situation,text);
+    everydayIntention=false;
   }
 });
