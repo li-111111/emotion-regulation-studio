@@ -59,12 +59,45 @@ export function reflectFeeling(input, feeling) {
   return reflection+'想接着讲的话，我在听。';
 }
 
+// 只标记回复中的具体问题。输入的分类本身不会触发改写。
+export function reviewSupportReply(raw, result, input) {
+  const history = result.topicChanged ? [] : input.recent.filter(row=>row.role === 'user').map(row=>row.text);
+  const sources = [...history,input.text];
+  const cause = typeof raw.causeQuote === 'string' ? raw.causeQuote.trim() : '';
+  const knownCause = cause && sources.some(text=>text.includes(cause));
+  const reported = Array.isArray(raw.unsupportedSentences) ? raw.unsupportedSentences : [];
+  const intention = raw.everydayIntention === true || /(?:我|因为).{0,12}(?:想赶|打算|希望|准备|争取)/u.test(input.text);
+  const unknownFeeling = raw.eventOnly === true || input.preference === 'listen' || (raw.feelingQuote && !knownCause);
+  const reasons = new Set();
+  const sentences = result.reply.match(/[^。！？!?\n]+[。！？!?]*|[\n]+/gu) ?? [];
+  const kept = sentences.filter(sentence=>{
+    let reason;
+    const words = sentence.trim();
+    if (words && reported.some(item=>typeof item==='string' && item.trim()===words)) reason='草稿自检发现这句话缺少依据';
+    if (cause && !knownCause && sentence.includes(cause)) reason='这个原因没有出现在用户自己的话里';
+    const assumption = sentence.match(/害怕上台|压力|很想念|空落落|不是滋味|舍不得|习惯了|经常坐|平时.{0,4}坐|悬着.{0,3}心/u)?.[0];
+    if (unknownFeeling && assumption && !sources.some(text=>text.includes(assumption))) reason='给事件添加了用户没有表达的感受、原因或习惯';
+    const attributed = sentence.match(/(?:你|心里).{0,12}(?:大概|一定|想必|肯定|应该).{0,6}(不好受|不太好受|一直记着|很难受|特别失落)/u)?.[1];
+    if (attributed && !sources.some(text=>text.includes(attributed))) reason='替用户猜测了心情或记忆';
+    const promise = sentence.match(/(?:肯定|一定|保证|就能)(?:能)?(?:按时|及时|赶上|赶得上)|(?:不用|不必|无需).{0,12}两头(?:赶|跑|为难)|(?:这份|这下).{0,12}(?:可以|能)(?:先)?放下/u)?.[0];
+    if (intention && promise && !sources.some(text=>text.includes(promise))) reason='把尚未实现的打算说成了确定的结果';
+    if (reason) reasons.add(reason);
+    return !reason;
+  });
+  if (!reasons.size) return {reply:result.reply};
+  const remainder = kept.join('').trim();
+  // 删除后只剩语气词、承接词或指代不明的残句时，请模型重新组织完整回应。
+  const coherent = /[\p{L}\p{N}]/u.test(remainder) && !/^(?:(?:嗯|好|是啊|所以呢|原来如此)[。！？\s]*)+$|^(?:所以才|也正因如此|正因如此)/u.test(remainder);
+  return {reply:coherent ? remainder : '', reason:[...reasons].join('。')};
+}
+
 export function supportGuide(preference) {
   const cards = preference === 'listen' ? listening : [...listening,...ideas];
   return [
     '以下是虚构情境的写作示范。结合最新一句、对方要的帮助、在乎的事和实际限制，按意思选一种回应手法，也可以都不用。同一个事件可能有不同的困扰，换了事件也可能有相同的两难。不要输出策略名称，不移植示例的事实、判断或措辞。用户没有说的原因留作未知；刚说过的话不要换词再问。明确活动请求继续遵循原有活动规则。',
     '写完前核对：每个动作、时长和关系判断都要在用户原话中有依据。不为显得生动而编造用户每天做了什么、做了多久、当时在哪里。含糊时问发生了什么，避免预设动机的二选一。若有钟点和路程，先算实际剩余时间，只给一个可行选择。',
     preference === 'listen' ? '本轮以倾听为限；回应一两句就可以停。' : '行动或换角度只在用户希望获得办法或新角度时使用。',
+    '请像当面聊天，顺着刚刚多出来的细节回应。只想说说时可以简短收住，不必每轮复述或提问。生成 reply 后自检，在 unsupportedSentences 中逐字列出含无依据猜测或过度承诺的完整句子（含标点），没有就填空数组。',
     ...cards.map(card=>card.join('\n')),
     '若这一句仅用个人的日常愿望或打算解释先前的感受，JSON 写 everydayIntention:true。涉及安全、求助、建议、问题、已经发生的结果或复杂矛盾时不要设置此标记，按完整语境回应。',
     '严格保留愿望、计划、尝试与结果的区别，包括 reply 和 situation。只知道用户想、打算、争取去做一件事时，回应这件事对他的意义。不要推断已经做到、必定赶得上、安排已经妥当、障碍消失或已经更容易；也不必反复提醒结果未知。用户后来亲口报告结果，再按那个结果回应。',

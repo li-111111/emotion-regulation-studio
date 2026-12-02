@@ -34,26 +34,35 @@ test('倾诉和求建议走同一网关；示范与用户发言分开，生成�
   assert.equal(JSON.parse(calls[0][1].content).text,'测试文本');
 });
 
-test('纯事件邀请用户继续，未出现在输入中的事物不能进入回复；已表达的担心直接回应',async t=>{
-  const cases = [
-    ['门前的花架搬走了。',true,'花架','说到花架，你想从哪儿说起？'],
-    ['值班表换了。',true,'爸爸','你想从哪儿说起？'],
-    ['我怕爷爷没地方坐。',false,'爷爷','你担心爷爷来了没地方坐。']
+test('陪聊只干预有问题的句子，整段误解最多重写一次',async t=>{
+  const cases=[
+    {text:'花架搬走了。',draft:'你是怎么发现的？',want:'你是怎么发现的？'},
+    {text:'爷爷想歇一会儿，我就是想说说。',preference:'listen',draft:'好，你慢慢说。那一刻大概挺不是滋味的。',want:'好，你慢慢说。'},
+    {text:'陪爷爷走过去，他想歇一会儿。',draft:'原来爷爷想歇脚。你看到这事心里大概也不太好受。',want:'原来爷爷想歇脚。'},
+    {text:'画展换展厅了。',draft:'换到哪一间了？你一定很讨厌改动。',unsupported:['你一定很讨厌改动。'],want:'换到哪一间了？'},
+    {text:'是因为我那天想赶回家给猫喂药。',draft:'你还惦记着回去给猫喂药。这下肯定赶得上了。',want:'你还惦记着回去给猫喂药。'},
+    {text:'我看到换人的公告松了口气。',draft:'原来你一直害怕上台。',retry:'看到公告时，你松了口气。',want:'看到公告时，你松了口气。'},
+    {text:'校刊又换了。',draft:'你每天都很想念那里。',retry:'你每天都很想念那里。',want:'嗯，我听着。'},
+    {text:'长椅被挪走了。',draft:'你每天都很想念那里。',retry:'ERROR',want:'嗯，我听着。'},
   ];
+  const calls=[];
   const server=createGateway({MODEL_API_KEY:'test'},async (_url,options)=>{
-    const input=JSON.parse(JSON.parse(options.body).messages[1].content);
-    const [,eventOnly,eventSubject]=cases.find(([text])=>text===input.text);
-    const reply=eventOnly?'你每天都很想念那里。':'你担心爷爷来了没地方坐。';
-    return Response.json({choices:[{message:{content:JSON.stringify({action:'support',eventOnly,eventSubject,reply,situation:reply})}}]});
+    const messages=JSON.parse(options.body).messages;
+    const {text}=JSON.parse(messages[1].content);
+    const item=cases.find(c=>c.text===text);
+    const reply=messages.length>2 ? item.retry : item.draft;
+    calls.push(text);
+    if(reply==='ERROR') return new Response(null,{status:503});
+    return Response.json({choices:[{message:{content:JSON.stringify({action:'support',reply,unsupportedSentences:item.unsupported,eventOnly:!text.includes('因为'),
+      feelingQuote:text.includes('松了口气')?'松了口气':'',situation:text})}}]});
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   t.after(()=>new Promise(r=>server.close(r)));
-  for(const [text,eventOnly,,expected] of cases){
-    const res=await fetch('http://127.0.0.1:'+server.address().port+'/dialogue',{method:'POST',body:JSON.stringify({phase:'choose',text,recent:[]})});
+  for(const item of cases){
+    const res=await fetch('http://127.0.0.1:'+server.address().port+'/dialogue',{method:'POST',body:JSON.stringify({phase:'choose',text:item.text,preference:item.preference,recent:[]})});
     assert.equal(res.status,200);
-    const data=await res.json();
-    assert.equal(data.reply,expected);
-    if(eventOnly) assert.equal(data.situation,text);
+    assert.equal((await res.json()).reply,item.want);
+    assert.equal(calls.filter(text=>text===item.text).length,item.retry?2:1);
   }
 });
 

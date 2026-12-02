@@ -7,7 +7,7 @@ import {goalFor} from '../src/goals.js';
 import {sceneLabel} from '../src/memory.js';
 import {organizerRequest, organizerSuggestions} from '../src/organizer.js';
 import {dialogueRequest, dialogueResult} from '../src/dialogue.js';
-import {reflectFeeling, supportGuide} from './support-guide.js';
+import {reflectFeeling, reviewSupportReply, supportGuide} from './support-guide.js';
 
 const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新说的话优先，检测摘要、历史和活动卡只提供背景。理解「A先不管了，我想说B」为搁置A、改聊B。用户明确换到另一件事时，topicChanged=true，situation 只概括用户亲口说的新情境，回复聚焦于新话题。用户还在聊同一件事时才补充已有情境，不添加猜测。
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
@@ -91,51 +91,42 @@ export function createGateway(env = process.env, fetcher = fetch) {
         let input;
         try { input = dialogueRequest(body); } catch (error) { return send(400,{error:error.message}); }
         if (!env.MODEL_API_KEY) return send(503,{error:'Model not configured'});
-        const response = await fetcher((env.MODEL_BASE_URL || 'https://api.deepseek.com').replace(/\/$/,'')+'/chat/completions',{
-          method:'POST', signal:abort.signal, headers:{Authorization:'Bearer '+env.MODEL_API_KEY,'Content-Type':'application/json'},
-          body:JSON.stringify({...modelOptions(env),temperature:0.4,max_tokens:650,response_format:{type:'json_object'},
-            messages:[{role:'system',content:DIALOGUE_PROMPT+'\n'+supportGuide(input.preference)},{role:'user',content:JSON.stringify(input)}]})
-        });
-        if (!response.ok) return send(502,{error:'Model provider rejected request'});
-        const output = await response.json();
-        const raw = JSON.parse(output.choices[0].message.content);
+        const system = DIALOGUE_PROMPT+'\n'+supportGuide(input.preference);
+        async function generate(correction) {
+          const instruction = correction ? system+'\n上一条草稿整段需要重写。'+correction.reason+'。只依据用户原话作答，保持陪聊，不选择活动。' : system;
+          const messages = [{role:'system',content:instruction},{role:'user',content:JSON.stringify(input)}];
+          if (correction) {
+            messages.push({role:'assistant',content:correction.draft},
+              {role:'user',content:'请重新回应之前的用户发言，并输出相同格式的 JSON。'});
+          }
+          const response = await fetcher((env.MODEL_BASE_URL || 'https://api.deepseek.com').replace(/\/$/,'')+'/chat/completions',{
+            method:'POST',signal:abort.signal,headers:{Authorization:'Bearer '+env.MODEL_API_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({...modelOptions(env),temperature:0.4,max_tokens:650,response_format:{type:'json_object'},messages})
+          });
+          if (!response.ok) throw Error('Model provider rejected request');
+          const output = await response.json();
+          return JSON.parse(output.choices[0].message.content);
+        }
+        const raw = await generate();
         const result = dialogueResult(raw,input);
-        if (raw.eventOnly === true && ['support','clarify'].includes(raw.action) && input.phase === 'choose') {
-          const subject = raw.eventSubject;
-          const hasSubject = typeof subject === 'string' && subject.length > 0 && subject.length <= 16
-            && input.text.includes(subject) && !/[，。！？；\r\n]/u.test(subject);
-          const invitation = input.preference === 'listen' ? '你慢慢说，我听着。' : '你想从哪儿说起？';
-          result.reply = hasSubject ? `说到${subject}，${invitation}` : invitation;
-          // 新话题和首轮只以用户原话作为摘要，避免模型猜测进入之后的对话。
-          if (result.topicChanged || !input.situation) result.situation = input.text.slice(0,400);
-        } else if (input.phase === 'choose' && input.preference !== 'ideas' && result.action === 'support'
-          && typeof raw.feelingQuote === 'string' && raw.feelingQuote.length > 0 && raw.feelingQuote.length <= 36
-          && input.text.includes(raw.feelingQuote)) {
-          const sources = [input.text,...(result.topicChanged ? [] : input.recent.filter(row=>row.role==='user').map(row=>row.text))];
-          const cause = typeof raw.causeQuote === 'string' ? raw.causeQuote.trim() : '';
-          const confirmedSource = cause && sources.some(text=>text.includes(cause));
-          const tentative = confirmedSource && /可能|也许|说不准|会不会|或许|大概/u.test(cause);
-          if (!confirmedSource || tentative) {
-            result.reply = tentative ? `你提到「${raw.feelingQuote}」，也在想「${cause}」。` : reflectFeeling(input,raw.feelingQuote);
-            const previous = result.topicChanged ? '' : input.situation;
-            result.situation = [previous,input.text].filter(Boolean).join(' ').slice(-400);
-          }
+        if (input.phase !== 'choose' || !['support','clarify'].includes(raw.action)) return send(200,result);
+        const review = reviewSupportReply(raw,result,input);
+        if (review.reason || raw.eventOnly || raw.feelingQuote || raw.everydayIntention) {
+          result.situation = [result.topicChanged ? '' : input.situation,input.text].filter(Boolean).join(' ').slice(-400);
         }
-        // 当整句只是在解释自己的打算，保留原话里的意向和限制。
-        // 含问题、后续结果或其他分句时，交给完整的对话处理。
-        if (input.phase === 'choose' && input.preference !== 'ideas' && result.action === 'support') {
-          const explanation = /^(?:是?因为|主要是)我([^我你，,。！？!?；;\n]{0,8}?(?:打算|希望|准备|想(?:要)?)(?!听|说|聊|问|知道|请教)[^我你，,。！？!?；;\n]{1,55})[。.]?$/u.exec(input.text);
-          if (explanation) {
-            const reflection = `原来是这样，你${explanation[1]}。`;
-            if (raw.everydayIntention === true) result.reply = reflection;
-            else {
-              // 模型偶尔漏标计划。只去掉擅自断言障碍已经消失的句子，保留其余回应。
-              const sentences = result.reply.match(/[^。！？!?]+[。！？!?]*/gu) ?? [];
-              result.reply = sentences.filter(sentence=>!/(?:不用|不必|无需)再|再也不用|(?:能|来得及)按时|一定(?:能|赶得上)|两头(?:赶|跑|为难)|(?:总算|终于|可以|能)(?:先)?放下/u.test(sentence)).join('') || reflection;
-            }
-            result.situation = [result.topicChanged ? '' : input.situation,input.text].filter(Boolean).join(' ').slice(-400);
+        if (review.reply) return send(200,{...result,reply:review.reply});
+        // 一次修复与初次请求共用超时及取消信号；只取修复过的文字，不接受新的活动指令。
+        let repaired = '';
+        try {
+          const retry = await generate({draft:result.reply,reason:review.reason});
+          if (['support','clarify'].includes(retry.action) && retry.reply?.trim() !== result.reply) {
+            const candidate = dialogueResult(retry,input);
+            repaired = reviewSupportReply({...raw,...retry},candidate,input).reply;
           }
-        }
+        } catch { /* 服务不可用时仍可用用户已确认的内容简短回应。 */ }
+        if (repaired) return send(200,{...result,reply:repaired});
+        const feeling = typeof raw.feelingQuote === 'string' && raw.feelingQuote && input.text.includes(raw.feelingQuote);
+        result.reply = feeling ? reflectFeeling(input,raw.feelingQuote) : '嗯，我听着。';
         return send(200,result);
       }
       if (req.url === '/organize') {
