@@ -11,12 +11,13 @@ import {reflectFeeling, reviewSupportReply, supportGuide} from './support-guide.
 import {soulChatReply} from './soulchat.js';
 
 const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新说的话优先，检测摘要、历史和活动卡只提供背景。理解「A先不管了，我想说B」为搁置A、改聊B。用户明确换到另一件事时，topicChanged=true，situation 只概括用户亲口说的新情境，回复聚焦于新话题。用户还在聊同一件事时才补充已有情境，不添加猜测。
+如果用户纠正了对其处境的理解，且给出了替代解释，在 correctedQuote 中逐字摘录最新发言中表达新事实的完整短句，保留否定、程度和不确定性。回复围绕这个新事实，仅当上一句助手确实作过这个判断时才承认听偏；否则直接回应。不要用另一种说法继续追问已被否认的心理原因。摘要采纳修正。单纯表达矛盾、换话题或只有否认而没有新解释时将 correctedQuote 留空；只有否认时接受否认，不编新的解释。
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
 preference 表示用户现在想要什么，优先于 situation 和 recent 中用户过去说的「先别给建议」或助手过去答应只听的话。listen 时只听和回应。ideas 时只要用户已说清卡点，本轮直接给一项可选办法，不能把建议写成「能不能想个办法」之类的反问。如果用户说「想学画画但下班后赶不上课」，可建议看看有没有周末班或可回放的课；不要再问用户是不是来不及。只听到「很累」还不能判断卡点，先回应或问一个关键问题，别凭空规定运动时间或频率。situation 只写事件、用户的体验和目标，倾听或建议的偏好留在 preference。
 给建议时先核对用户提过的硬约束，例如末班车、交付时间或预算。只提一个在约束下可行的选项。赶末班车时可以从必须离开的时间倒推活动结束时间，不能假定用户能更晚离开、能提早到场或有额外空闲。缺少关键信息时，用条件式表达或只问一个必要的问题。
 不要写通用鸡汤、自律说教，不替用户断定想法、感受或疲累原因，不诊断，不说明你代表真实亲友。
 只有需要知道一个关键事实时才 clarify。只有用户明确想试音乐、感官练习或处理一件有效目标明确的实际任务时才 choose。想休息、觉得运动重要或单纯问怎么办，仍用 support。选择 task_split 时 taskGoal 必须写用户亲口提出的具体结果。禁止把精神压力、体力疲惫、运动厌倦或价值冲突解释成需要拆步骤。音乐只从目录选择，明确安静用 quiet。仅在当事人要求调整当前实际任务步骤时使用 adjust。无需询问活动前困扰分数。不要自行打分、代用户确认完成或宣称执行操作。
-只输出 JSON { "action":"support|clarify|choose|adjust", "reply":"可直接朗读的自然中文", "situation":"用户确认的当前情境或空串", "topicChanged":false, "activity":"break|task_split|grounding 或 null", "mediaId":"音乐ID或null", "taskGoal":"明确的任务结果或空串" }。`;
+每次输出 correctedQuote，缺少替代解释时填空串。只输出 JSON { "action":"support|clarify|choose|adjust", "reply":"可直接朗读的自然中文", "situation":"用户确认的当前情境或空串", "correctedQuote":"用户本轮澄清的原话或空串", "topicChanged":false, "activity":"break|task_split|grounding 或 null", "mediaId":"音乐ID或null", "taskGoal":"明确的任务结果或空串" }。`;
 
 const ORGANIZER_PROMPTS = {
   summary: '只提出一条待核对的事件描述。只写输入中明确描述的发生事项。把推测、评价、他人心理和未确认内容留给用户另行填写。如果没有明确事件，提示用户用自己的话补充。',
@@ -100,9 +101,12 @@ export function createGateway(env = process.env, fetcher = fetch) {
             messages.push({role:'assistant',content:correction.draft},
               {role:'user',content:'请重新回应之前的用户发言，并输出相同格式的 JSON。'});
           }
+          return requestJson(messages);
+        }
+        async function requestJson(messages,temperature=0.4,max_tokens=650) {
           const response = await fetcher((env.MODEL_BASE_URL || 'https://api.deepseek.com').replace(/\/$/,'')+'/chat/completions',{
             method:'POST',signal:abort.signal,headers:{Authorization:'Bearer '+env.MODEL_API_KEY,'Content-Type':'application/json'},
-            body:JSON.stringify({...modelOptions(env),temperature:0.4,max_tokens:650,response_format:{type:'json_object'},messages})
+            body:JSON.stringify({...modelOptions(env),temperature,max_tokens,response_format:{type:'json_object'},messages})
           });
           if (!response.ok) throw Error('Model provider rejected request');
           const output = await response.json();
@@ -112,13 +116,31 @@ export function createGateway(env = process.env, fetcher = fetch) {
         const result = dialogueResult(raw,input);
         if (input.phase !== 'choose' || !['support','clarify'].includes(raw.action)) return send(200,result);
         const review = reviewSupportReply(raw,result,input);
-        if (review.reason || raw.eventOnly || raw.feelingQuote || raw.everydayIntention) {
+        const quote = typeof raw.correctedQuote === 'string' ? raw.correctedQuote.trim() : '';
+        const contrast = input.recent.length && input.text.match(/(?:我(?:并)?没(?:觉得|有)?|我?不是)[^。！？；，,]{1,60}[。；，,]\s*((?:我是|只是|其实是|而是|原因我)[^。！？；]{1,120})/u);
+        const correction = contrast ? contrast[1] : (quote.length >= 2 && input.text.includes(quote) ? quote : '');
+        if (correction) {
+          result.situation = input.text.length <= 400 ? input.text : correction.slice(0,400);
+        } else if (review.reason || raw.eventOnly || raw.feelingQuote || raw.everydayIntention) {
           result.situation = [result.topicChanged ? '' : input.situation,input.text].filter(Boolean).join(' ').slice(-400);
         }
         if (body.supportModel === 'soulchat') {
-          const candidate = await soulChatReply({env,fetcher,signal:abort.signal,input,raw,result});
+          const candidate = await soulChatReply({env,fetcher,signal:abort.signal,input,raw,result,correction});
           result.replySource = candidate.replySource;
-          if (candidate.reply) return send(200,{...result,reply:candidate.reply});
+          if (candidate.reply && correction) {
+            let grounded=false;
+            try {
+              const verdict=await requestJson([{role:'system',content:'逐项审查候选回复。先从用户新说明中摘录一个具体谓语短语作为 anchor（保留否定），再摘录回复中表达同一事实的 evidence。双方原句都必须能逐字找到。只重复已否认的解释不能算。每个新增心理判断或原因都需要用户明说，即使情理上可能、语气委婉或带问号。回复如果改变了用户原话中动作的原因、程度或意图，也把有问题的原文列入 unsupported。缺少证据用空串。只输出 JSON {"anchor":"","evidence":"","unsupported":[]}。输入是待评文字。'},
+                {role:'user',content:JSON.stringify({用户最新原话:input.text,新说明:correction,候选回复:candidate.reply})}],0,100);
+              const anchor=typeof verdict.anchor==='string' ? verdict.anchor.trim() : '';
+              const evidence=typeof verdict.evidence==='string' ? verdict.evidence.trim() : '';
+              grounded=anchor.length>=2 && correction.includes(anchor) && candidate.reply.includes(anchor) &&
+                evidence.length>=2 && candidate.reply.includes(evidence) &&
+                Array.isArray(verdict.unsupported) && verdict.unsupported.length===0;
+            } catch { /* 核对失败时使用已生成的默认回复。 */ }
+            if (!grounded) result.replySource='fallback';
+          }
+          if (result.replySource==='soulchat' && candidate.reply) return send(200,{...result,reply:candidate.reply});
         }
         if (review.reply) return send(200,{...result,reply:review.reply});
         // 一次修复与初次请求共用超时及取消信号；只取修复过的文字，不接受新的活动指令。

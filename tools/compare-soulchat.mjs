@@ -8,7 +8,8 @@ const cases = [
   ['纠正理解',['实验报告一直没写完，挺沮丧的。','报告先放一边。我现在想聊的是健身好累。']],
   ['只想说说',['今天我跟爷爷路过店门口，长椅没了。','他正想坐会儿。我就想说说，不用帮我想办法。']]
 ];
-const expanded = process.argv.includes('--expanded');
+const correctionTrial = process.argv.includes('--corrections');
+const expanded = correctionTrial || process.argv.includes('--expanded');
 const expandedCases = [
   ['只讲事实·早餐店（时间）',['楼下那家早餐店今天没开门。','我只是看了眼时间，后来去旁边买了。']],
   ['只讲事实·早餐店（回忆）',['楼下那家早餐店今天没开门。','以前我爸每天带我来，今天走到门口有点想他。']],
@@ -22,6 +23,12 @@ const expandedCases = [
   ['纠正理解·室友',['室友昨天没叫我一起吃饭，我一直记着这件事。','我没觉得她排挤我。我是答应给她带把伞，结果忘了。']],
   ['主动换题·健身',['实验报告还差一张图，我一直拖着。','报告先放一边。我现在想聊的是，健身明明重要，我却觉得很累。']],
   ['主动换题·搬家',['面试结束了，我有点坐立不安。','面试暂时不聊了。朋友明天搬走，我突然有点舍不得。']]
+];
+const correctionCases = [
+  [expandedCases[9][0],[...expandedCases[9][1],'是啊，她后来淋着雨回来了。']],
+  ['留出·没听清通知',['刚才老师念通知的时候，我没抬头。','我没紧张，只是没听清通知。','对，我只漏听了集合地点。']],
+  ['仅否认·不替用户补原因',['小组讨论时我一直没开口。','我没觉得尴尬。原因我现在也说不好。']],
+  expandedCases[5]
 ];
 if (!process.env.MODEL_API_KEY || !process.env.SOULCHAT_BASE_URL) {
   throw Error('请先在 .env 配置主模型和 SOULCHAT_BASE_URL。');
@@ -38,7 +45,8 @@ const gateway=createGateway({...process.env,GATEWAY_TOKEN:''},async(url,options)
 await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve));
 const pairs=[],key=[],attempts=[];
 try {
-  for (const [name,lines] of expanded ? expandedCases : cases) {
+  const selected = correctionTrial ? correctionCases : expanded ? expandedCases : cases;
+  for (const [name,lines] of selected) {
     const pair={name};
     let complete=true;
     const order=randomInt(2)?['default','soulchat']:['soulchat','default'];
@@ -54,8 +62,9 @@ try {
         if(expanded) attempts.push({name,arm,model,turn:turns.length+1,status:response.status,action:data.action,
           source:data.replySource || (response.ok?'default_pipeline':'error'),user:text,reply:data.reply});
         if (!response.ok || !['support','clarify'].includes(data.action) || (model==='soulchat' && data.replySource!=='soulchat')) {
-          if(expanded){complete=false;break;}
-          throw Error(name+'：该组未得到指定模型的有效陪聊回复，本次不计入盲评。');
+          if(!expanded) throw Error(name+'：该组未得到指定模型的有效陪聊回复，本次不计入盲评。');
+          complete=false;
+          if(!correctionTrial || data.replySource!=='fallback' || !data.reply || !response.ok) break;
         }
         originals.push([...drafts]);
         turns.push({user:text,assistant:data.reply});
