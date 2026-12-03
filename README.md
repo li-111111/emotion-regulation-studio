@@ -4,9 +4,9 @@
 
 默认仍使用原有模型。运行新版源码的 `start.cmd`，在「连接与隐私」允许云端处理，重新打开「一起聊一聊」，可按本次会话勾选 SoulChat。开启后原模型仍判断用户要聊天还是要执行活动；仅在活动选择前的陪聊或澄清轮次，才把当前情境、近期发言和本轮文字交给专用模型生成可朗读的回复。音乐等操作和语音音色沿用原流程。消息旁显示实际来源。未配置服务、超时或回复无效时，显示默认流程或回退标记。
 
-团队需要单独运行 SoulChat 模型服务。按[作者部署说明](https://github.com/scutcyr/SoulChat2.0)下载 `YIRONGCHEN/SoulChat2.0-Qwen2-7B` 权重，启动兼容 chat completions 的服务，将服务名设为 `SoulChat2.0-Qwen2-7B`。网关的 `.env` 中填写 `SOULCHAT_BASE_URL`（含 `/v1`）、`SOULCHAT_MODEL` 和该服务单独的 `SOULCHAT_API_KEY`，再重启网关。本机可用回环 HTTP 地址，远程服务使用 HTTPS。保留原有 `MODEL_*` 配置。桌面无需下载权重。当前实验采用本项目的日常支持提示，作者将模型定位于科研使用。原 0.10.1 便携程序需要用新版源码启动或重新打包才能看见实验选项。
+本项目开发机已部署本机服务。重启电脑后依次运行 `start-soulchat.cmd`、`start-gateway.cmd` 和 `start.cmd`，保持前两个窗口打开。网关使用 `SOULCHAT_BASE_URL=http://127.0.0.1:8001/v1`。SoulChat 在本机生成陪聊文字，意图判断仍会调用配置的云端主模型。换机时需另备模型与推理引擎。兼容 Vulkan 的 Windows x64 电脑可复制本机的 `.local/soulchat-deploy/engine/` 和同级 `SoulChat2.0-Qwen2-7B-Q4_K_M.gguf` 到相同相对位置，配置新电脑自己的网关。权重、密钥及盲评原文均留在本机。开发机使用作者权重和 llama.cpp b6500 生成 Q4_K_M，启动脚本限制在本机监听并关闭推理日志。其他部署方式可按[作者部署说明](https://github.com/scutcyr/SoulChat2.0)下载 `YIRONGCHEN/SoulChat2.0-Qwen2-7B` 权重，启动兼容 chat completions 的服务，将服务名设为 `SoulChat2.0-Qwen2-7B`。网关的 `.env` 中填写 `SOULCHAT_BASE_URL`（含 `/v1`）、`SOULCHAT_MODEL` 和该服务单独的 `SOULCHAT_API_KEY`，再重启网关。本机可用回环 HTTP 地址，远程服务使用 HTTPS。保留原有 `MODEL_*` 配置。桌面无需下载权重。当前实验采用本项目的日常支持提示，作者将模型定位于科研使用。原 0.10.1 便携程序需要用新版源码启动或重新打包才能看见实验选项。
 
-两套服务可用后，在仓库目录运行 `node --env-file=.env tools/compare-soulchat.mjs`。工具用健身两难、纠正误解和只想倾诉三组相同的虚构台词分别走完两条对话，随机交换每组 A/B 顺序。先看输出目录里的 `pairs.json` 并独立评分：贴合当前顾虑、是否擅自猜测、是否愿意继续说。允许平局。评分后查看 `key.json` 对照模型与网关处理前的草稿。任一实验轮未取得专用模型的有效回复，整次不出盲评表。结果留在本机 `.local` 目录。真实模型的效果与延迟仍待团队部署后验证。
+两套服务可用后，在仓库目录运行 `node --env-file=.env tools/compare-soulchat.mjs`。工具用健身两难、纠正误解和只想倾诉三组相同的虚构台词分别走完两条对话，随机交换每组 A/B 顺序。先看输出目录里的 `pairs.json` 并独立评分：贴合当前顾虑、是否擅自猜测、是否愿意继续说。允许平局。评分后查看 `key.json` 对照模型与网关处理前的草稿。任一实验轮未取得专用模型的有效回复，整次不出盲评表。结果留在本机 `.local` 目录。2026-12-03 在开发机已生成三组真实双轮对照，六轮实验回复全部来自 SoulChat；哪组更自然仍待人工盲评。
 
 **云端陪聊更新（2026-11-29）**　网关新增按上下文选择的中文安慰策略，覆盖两难、自责、失落、被忽视和只想倾诉等情况。已有 0.10.1 桌面端可直接连接更新后的网关。[资料来源、筛选量与测试](reports/support-materials.md)
 
