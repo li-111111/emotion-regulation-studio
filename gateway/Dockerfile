@@ -10,6 +10,7 @@ COPY src/memory.js ./src/memory.js
 COPY src/organizer.js ./src/organizer.js
 COPY gateway/server.js ./gateway/server.js
 COPY gateway/support-guide.js ./gateway/support-guide.js
+COPY gateway/soulchat.js ./gateway/soulchat.js
 ENV HOST=0.0.0.0 PORT=8787
 USER node
 EXPOSE 8787

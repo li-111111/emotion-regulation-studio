@@ -13,11 +13,11 @@ export function mountDialogue({api, settings, state, voice, command}) {
   let revision = 0, waiting = false, awaitingModel = false;
   let spoken = '';
 
-  function log(role, text) {
+  function log(role, text, sourceLabel) {
     const entry = document.createElement('li');
     entry.className = role;
     const speaker = document.createElement('strong');
-    speaker.textContent = role === 'assistant' ? '缓一步' : '你';
+    speaker.textContent = role === 'assistant' ? sourceLabel || '缓一步' : '你';
     const message = document.createElement('p');
     message.textContent = text;
     entry.append(speaker, message);
@@ -40,8 +40,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
     await voice.speak(text, {mode:settings().voiceMode,rate:0.96});
   }
 
-  function say(text, readText = text) {
-    log('assistant',text);
+  function say(text, readText = text, sourceLabel) {
+    log('assistant',text,sourceLabel);
     spoken = readText;
     void read(readText);
   }
@@ -49,6 +49,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
   function open(demo) {
     if (demo && state().record) return;
     close();
+    $('soulchat-option').hidden = !settings().cloud;
+    $('soulchat').checked = false;
     panel.hidden = false;
     situation = demo ? DEMO_CONTEXT.situation : '';
     $('dialogue-demo-label').hidden = !demo;
@@ -156,10 +158,10 @@ export function mountDialogue({api, settings, state, voice, command}) {
     switch (result.action) {
       case 'support':
         supporting = true;
-        say(result.reply);
+        say(result.reply,result.reply,result.sourceLabel);
         return;
       case 'clarify':
-        say(result.reply);
+        say(result.reply,result.reply,result.sourceLabel);
         return;
       case 'choose':
         if (review) {
@@ -313,7 +315,14 @@ export function mountDialogue({api, settings, state, voice, command}) {
         const request = {text:newText,phase,activity:record?.activity ?? null,situation,preference,
           step:record?.plan.steps[record.index]?.text ?? '',recent};
         try {
-          result = dialogueResult(await api.dialogue(request), request);
+          const trial = $('soulchat').checked && phase === 'choose';
+          if (trial) request.supportModel = 'soulchat';
+          const response = await api.dialogue(request);
+          result = dialogueResult(response, request);
+          if (trial && ['support','clarify'].includes(result.action)) {
+            result.sourceLabel = ({soulchat:'缓一步 · SoulChat 2.0',not_configured:'缓一步 · 原模型（未配置 SoulChat）',
+              fallback:'缓一步 · 原模型（SoulChat 暂不可用或回复未通过检查）'})[response.replySource] || '缓一步 · 默认流程';
+          }
           if ((speculative || topicChange !== null) && ['choose','adjust'].includes(result.action)) result = null;
         } catch {
           if (token === revision) $('dialogue-status').textContent = '云端对话暂不可用，你可以接着聊或使用手动操作。';

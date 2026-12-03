@@ -48,6 +48,7 @@ try {
   const latest = ()=>page.locator('#dialogue-log .assistant').last();
   // 未配置云端、未导入检测结果、未填自评时也能直接点播。
   await id('dialogue-open').click();
+  await expect(id('soulchat')).toBeHidden();
   await id('dialogue-read').uncheck();
   await answer('来点音乐听一听');
   await expect(id('audio-status')).toHaveText('正在播放纯音乐');
@@ -78,11 +79,14 @@ try {
   await id('dialogue-close').click();
 
   await id('dialogue-demo').click();
+  await expect(id('soulchat')).not.toBeChecked();
+  await id('soulchat').check();
   await expect(latest()).toContainText('报告还没写完');
   await expect(id('dialogue-voice-status')).toHaveText('正在播放对话配音');
   await id('dialogue-read').uncheck();
   await answer('我有点不知道怎么开始，手边的实验记录还缺一张图。');
   await expect(latest()).toContainText('先做一小步吗');
+  await expect(latest()).toContainText('未配置 SoulChat');
   assert.equal(dialogueCalls,callsAtOffer+1);
   await answer('我不是因为报告没写完，是刚才开会的事');
   await expect(latest()).toContainText(/按你刚才|先做一小步/);

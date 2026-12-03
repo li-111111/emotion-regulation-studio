@@ -8,6 +8,7 @@ import {sceneLabel} from '../src/memory.js';
 import {organizerRequest, organizerSuggestions} from '../src/organizer.js';
 import {dialogueRequest, dialogueResult} from '../src/dialogue.js';
 import {reflectFeeling, reviewSupportReply, supportGuide} from './support-guide.js';
+import {soulChatReply} from './soulchat.js';
 
 const DIALOGUE_PROMPT = `你为缓一步提供日常情绪支持。用户最新说的话优先，检测摘要、历史和活动卡只提供背景。理解「A先不管了，我想说B」为搁置A、改聊B。用户明确换到另一件事时，topicChanged=true，situation 只概括用户亲口说的新情境，回复聚焦于新话题。用户还在聊同一件事时才补充已有情境，不添加猜测。
 默认 action=support。表达疲惫、矛盾、委屈或问「我该怎么办」时，先回应对方实际说出的感受或拉扯。像当面轻声聊，通常两到四句，最多一个贴合上下文的问题。可以只回应，不必每轮提问或安排活动。
@@ -113,6 +114,11 @@ export function createGateway(env = process.env, fetcher = fetch) {
         const review = reviewSupportReply(raw,result,input);
         if (review.reason || raw.eventOnly || raw.feelingQuote || raw.everydayIntention) {
           result.situation = [result.topicChanged ? '' : input.situation,input.text].filter(Boolean).join(' ').slice(-400);
+        }
+        if (body.supportModel === 'soulchat') {
+          const candidate = await soulChatReply({env,fetcher,signal:abort.signal,input,raw,result});
+          result.replySource = candidate.replySource;
+          if (candidate.reply) return send(200,{...result,reply:candidate.reply});
         }
         if (review.reply) return send(200,{...result,reply:review.reply});
         // 一次修复与初次请求共用超时及取消信号；只取修复过的文字，不接受新的活动指令。
