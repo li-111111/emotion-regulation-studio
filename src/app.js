@@ -178,7 +178,7 @@ function updatePlanningCaption() {
   $('guidance-choice').hidden = !chooseGuidance;
   const recorded = chooseGuidance && $('guidance-source').value === 'recorded';
   const planInfo = recorded ? '内置配音练习在本机准备。' : data.settings.cloud ? '已允许使用规划网关。' : '当前使用本地固定流程。';
-  $('privacy-caption').textContent = planInfo + (data.settings.persist ? '记录保存在本机。' : '记录仅在本次使用中保留。');
+  $('privacy-caption').textContent = planInfo + (data.settings.persist ? '从开启保存后新建的活动起，记录保存在本机。' : '记录仅在本次使用中保留。');
 }
 on('guidance-source','change',updatePlanningCaption);
 on('voice-mode','change',()=>{
@@ -500,6 +500,7 @@ async function saveAssessment({stay=false}={}){
   if (session?.record.endedAt == null || $('assessment').hidden) return false;
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');
+  if($('followup').checked && data.settings.sessionOnlyRecordIds.includes(session.record.id))throw Error('这次活动仅在本次使用中可见，请取消稍后复测。');
   session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
   const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}
   await save();const handoff=reset();
@@ -602,6 +603,7 @@ function renderMemory(){
     card.append(label,scope,edit);
     card.append(button(m.confirmed?'保存修改':'确认这条偏好',async()=>{
       if(!data.settings.persist)throw Error('跨次使用偏好需要允许本地保存');
+      if(data.settings.sessionOnlyMemoryIds.includes(m.id) || data.settings.sessionOnlyRecordIds.includes(m.recordId))throw Error('这条偏好属于仅本次可见的活动，开启保存后新建活动的偏好可以跨次使用。');
       if(!edit.value.trim())throw Error('偏好内容不能为空');
       if(!sceneLabel(scope.value))throw Error('请选择这条偏好的适用情境');
       m.text=edit.value.trim();m.sceneId=scope.value;m.confirmed=true;m.confirmedAt=new Date().toISOString();

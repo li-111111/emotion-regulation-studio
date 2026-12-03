@@ -10,12 +10,25 @@ const defaults = () => ({records: [], memories: [], settings: {
   gateway: 'http://127.0.0.1:8787', token: '', cloud: false, persist: false, voiceMode: 'local'
 }});
 const dataPath = () => path.join(app.getPath('userData'), 'studio.json');
-function visible() { return {...state, settings: {...state.settings, token: '', hasToken: !!state.settings.token}}; }
+const sessionOnlyRecords = new Set();
+const sessionOnlyMemories = new Set();
+function visible() { return {...state, settings: {...state.settings, token: '', hasToken: !!state.settings.token, sessionOnlyRecordIds:[...sessionOnlyRecords], sessionOnlyMemoryIds:[...sessionOnlyMemories]}}; }
 function persist() {
+  if (!state.settings.persist) {
+    for (const r of state.records) sessionOnlyRecords.add(r.id);
+    for (const m of state.memories) sessionOnlyMemories.add(m.id);
+  }
+  const records = state.settings.persist ? state.records.filter(r => !sessionOnlyRecords.has(r.id)).map(r => {
+    const copy = {...r};
+    if (sessionOnlyRecords.has(copy.previousId)) delete copy.previousId;
+    if (sessionOnlyRecords.has(copy.rootId)) delete copy.rootId;
+    return copy;
+  }) : [];
+  const memories = state.settings.persist ? state.memories.filter(m => !sessionOnlyMemories.has(m.id) && !sessionOnlyRecords.has(m.recordId)) : [];
+  const payload = JSON.stringify({...state, records, memories});
   queue = queue.catch(()=>{}).then(async () => {
-    const payload = {...state, records: state.settings.persist ? state.records : [], memories: state.settings.persist ? state.memories : []};
     await fs.mkdir(path.dirname(dataPath()), {recursive: true});
-    await fs.writeFile(dataPath()+'.tmp', JSON.stringify(payload), {mode: 0o600});
+    await fs.writeFile(dataPath()+'.tmp', payload, {mode: 0o600});
     await fs.rename(dataPath()+'.tmp', dataPath());
   }); return queue;
 }

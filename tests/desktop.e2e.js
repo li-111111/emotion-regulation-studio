@@ -136,5 +136,28 @@ try{
   await page.locator('#skip-assessment').click();await page.locator('[data-view="settings"]').click();await page.locator('#persist').uncheck();await page.locator('#save-settings').click();
   await expect.poll(async()=> (await page.evaluate(()=>window.desktop.load())).settings.persist).toBe(false);
   const disk=JSON.parse(await fs.readFile(path.join(dir,'studio.json'),'utf8'));assert.equal(disk.records.length,0);assert.equal(disk.memories.length,0);
+  await page.locator('#cloud').uncheck();await page.locator('#save-settings').click();
+  async function completeRest(situation,note) {
+    await page.locator('[data-view="home"]').click();
+    await page.locator('[data-activity="break"]').click();
+    await page.locator('#situation').fill(situation);
+    await page.locator('#plan').click();await page.locator('#start').click();await page.locator('#finish').click();
+    await page.locator('#post').selectOption('2');await page.locator('#helpfulness').selectOption('helpful');
+    await page.locator('#note').fill(note);await page.locator('#save-assessment').click();
+    await expect(page.locator('#history-list')).toBeVisible();
+  }
+  await completeRest('未开启保存，想安静休息','仅本次可见的偏好');
+  const privateState=await page.evaluate(()=>window.desktop.load());
+  assert.equal(privateState.memories.at(-1).text,'仅本次可见的偏好');
+  await page.locator('[data-view="settings"]').click();await page.locator('#persist').check();await page.locator('#save-settings').click();
+  await expect.poll(async()=>JSON.parse(await fs.readFile(path.join(dir,'studio.json'),'utf8')).settings.persist).toBe(true);
+  const afterEnable=JSON.parse(await fs.readFile(path.join(dir,'studio.json'),'utf8'));
+  assert.deepEqual([afterEnable.records,afterEnable.memories],[[],[]]);
+  assert.deepEqual((await page.evaluate(()=>window.desktop.load())).records,privateState.records);
+  await completeRest('开启保存后的安静休息','以后也能查看的偏好');
+  await instance.close();page=await launch();
+  const restored=await page.evaluate(()=>window.desktop.load());
+  assert.deepEqual(restored.records.map(r=>r.context.situation),['开启保存后的安静休息']);
+  assert.deepEqual(restored.memories.map(m=>m.text),['以后也能查看的偏好']);
   assert.deepEqual(errors,[]);console.log('PASS: guided choice, goal assessments, task progress, restart, audio, stop and switch, stale responses, consent revocation');
 }finally{if(instance)await instance.close();if(server)await new Promise(r=>server.close(r));}
