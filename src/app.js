@@ -150,10 +150,18 @@ on('memory-filter','change',renderMemory);
 on('scene','change',updateSceneHint);
 on('situation','input',updateSceneHint);
 
+function isSessionOnlyMemory(memory) {
+  return data.settings.sessionOnlyMemoryIds.includes(memory.id) ||
+    data.settings.sessionOnlyRecordIds.includes(memory.recordId);
+}
+function planningMemories(context) {
+  if (!data.settings.persist) return [];
+  return relevantMemories(data.memories.filter(memory => !isSessionOnlyMemory(memory)), context);
+}
 function updateSceneHint() {
   const sceneId = resolveScene($('scene').value, $('situation').value);
   const label = sceneLabel(sceneId);
-  const count = data.settings.persist ? relevantMemories(data.memories, {activity:selected, sceneId}).length : 0;
+  const count = planningMemories({activity:selected, sceneId}).length;
   $('scene-match').textContent = label
     ? `当前情境 · ${label}${count ? `，${count} 条已确认偏好可用于云端规划` : '，暂无可匹配的已确认偏好'}`
     : '未匹配到具体情境。可以手动选择，或继续不使用历史偏好。';
@@ -215,7 +223,7 @@ async function plan(c,feedback='',currentPlan=null,forceLocal=false){
     return {plan:localPlan(c,feedback,currentPlan,currentStep),source:'local'};
   }
   const stepOutcomes = currentPlan ? session.record.stepOutcomes.slice(0,currentStep) : [];
-  const memories = data.settings.persist ? relevantMemories(data.memories, c) : [];
+  const memories = planningMemories(c);
   try {
     return await api.plan({context:c,feedback,currentPlan,currentStep,stepOutcomes,memories});
   } catch (error) {
@@ -592,7 +600,8 @@ function renderMemory(){
   for (const m of entries) {
     const card=element('article',undefined,'panel record');
     const scene=sceneLabel(m.sceneId);
-    const status=m.confirmed ? (scene?'已确认':'已确认，补充情境后用于规划') : '待确认 · 尚未用于规划';
+    const status=(!data.settings.persist || isSessionOnlyMemory(m)) ? '仅本次可见 · 不用于规划' :
+      m.confirmed ? (scene?'已确认':'已确认，补充情境后用于规划') : '待确认 · 尚未用于规划';
     card.append(element('div',`${status} · ${new Date(m.date).toLocaleDateString('zh-CN')} · ${ACTIVITIES[m.activity].title}`,'meta'));
     const edit=element('textarea',m.text,'memory-edit');
     edit.maxLength=400;edit.setAttribute('aria-label','情境偏好');
@@ -603,7 +612,7 @@ function renderMemory(){
     card.append(label,scope,edit);
     card.append(button(m.confirmed?'保存修改':'确认这条偏好',async()=>{
       if(!data.settings.persist)throw Error('跨次使用偏好需要允许本地保存');
-      if(data.settings.sessionOnlyMemoryIds.includes(m.id) || data.settings.sessionOnlyRecordIds.includes(m.recordId))throw Error('这条偏好属于仅本次可见的活动，开启保存后新建活动的偏好可以跨次使用。');
+      if(isSessionOnlyMemory(m))throw Error('这条偏好属于仅本次可见的活动，开启保存后新建活动的偏好可以跨次使用。');
       if(!edit.value.trim())throw Error('偏好内容不能为空');
       if(!sceneLabel(scope.value))throw Error('请选择这条偏好的适用情境');
       m.text=edit.value.trim();m.sceneId=scope.value;m.confirmed=true;m.confirmedAt=new Date().toISOString();

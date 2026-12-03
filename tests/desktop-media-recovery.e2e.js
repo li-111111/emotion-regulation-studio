@@ -39,7 +39,7 @@ const executablePath=process.env.STUDIO_TEST_EXE;
 let app;
 try {
   app=await electron.launch(executablePath?{executablePath,args:[],env}:{args:['.'],env});
-  const page=await app.firstWindow();
+  let page=await app.firstWindow();
   const control=id=>page.locator('#'+id);
   const state=()=>page.evaluate(()=>window.desktop.load());
   const stopAndReset=async()=>{await control('stop').click();await control('skip-assessment').click();await expect(control('setup')).toBeVisible();};
@@ -155,6 +155,44 @@ try {
   await control('situation').fill('还是在写报告，找不到下一步');await control('plan').click();
   await expect(control('start')).toBeVisible();
   assert.deepEqual(requests.at(-1).body.memories,[]);
+  await stopAndReset();
+  const testSituation='调试代码时找不到下一步';
+  const newPreference='写代码时只看一条提示';
+  async function checkPlan(expected) {
+    await page.locator('[data-view="home"]').click();
+    await page.locator('[data-activity="task_split"]').click();
+    await control('situation').fill(testSituation);
+    const hint=await control('scene-match').innerText();
+    const before=requests.length;
+    await control('plan').click();
+    await expect(control('start')).toBeVisible();
+    const plans=requests.slice(before).filter(r=>r.route==='/plan');
+    assert.equal(plans.length,1);
+    assert.deepEqual({hint,memories:plans[0].body.memories.map(m=>m.text)},{
+      hint:'当前情境 · 实验与编程，'+(expected.length?'1 条已确认偏好可用于云端规划':'暂无可匹配的已确认偏好'),
+      memories:expected
+    });
+  }
+  await page.locator('[data-view="settings"]').click();
+  for(const enabled of [false,true]){
+    await control('persist').setChecked(enabled);await control('save-settings').click();
+    await expect.poll(async()=>(await state()).settings.persist).toBe(enabled);
+  }
+  assert.ok((await state()).memories.some(m=>m.id==='coding' && m.confirmed));
+  await checkPlan([]);
+  await control('start').click();await control('finish').click();
+  await control('post').selectOption('2');await control('helpfulness').selectOption('helpful');
+  await control('note').fill(newPreference);await control('save-assessment').click();
+  await page.locator('[data-view="memory"]').click();
+  await control('memory-filter').selectOption('experiment');
+  await control('memory-list').getByRole('button',{name:'确认这条偏好',exact:true}).click();
+  await expect.poll(async()=>(await state()).memories.find(m=>m.text===newPreference)?.confirmed).toBe(true);
+  await checkPlan([newPreference]);
+  await app.close();
+  app=await electron.launch(executablePath?{executablePath,args:[],env}:{args:['.'],env});
+  page=await app.firstWindow();
+  assert.deepEqual((await state()).memories.map(m=>m.text),[newPreference]);
+  await checkPlan([newPreference]);
   console.log('PASS: contextual memory and revocation, gateway disconnect and local recovery, audio preview, voice rate and replay, late speech suppression');
 }finally{
   if(releaseSpeech)releaseSpeech();
