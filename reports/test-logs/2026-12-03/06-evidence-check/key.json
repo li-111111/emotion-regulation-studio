@@ -1,0 +1,132 @@
+[
+  {
+    "name": "纠正理解·室友",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"室友昨天没叫我一起吃饭\",\"一直记着\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"昨天室友去吃饭没叫你，这件事你一直记着。被落下那一下，心里确实会有点不是滋味。\",\"situation\":\"室友昨天没叫用户一起吃饭，用户一直记着这件事。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"我没觉得她排挤我\",\"答应给她带把伞，结果忘了\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"我刚才听偏了。你记着的不是被排挤，是自己答应了带伞却忘了这件事。\",\"situation\":\"用户答应给室友带伞但忘了，用户并不觉得室友在排挤自己。\",\"correctedQuote\":\"我没觉得她排挤我。我是答应给她带把伞，结果忘了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"她后来淋着雨回来了\",\"结果忘了\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"她淋着雨回来，你心里大概一直过不去。答应的事没做到，又赶上她真淋了雨，这份自责挺沉的。\",\"situation\":\"用户答应给室友带伞却忘了，室友后来淋着雨回来；用户记着的是自己没做到这件事。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ]
+    ]
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"没叫我一起吃饭\",\"一直记着\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"室友没叫你一起吃饭，这件事你一直记着。被落下那一下，心里确实会有点不是滋味。\",\"situation\":\"室友昨天没叫用户一起吃饭，用户一直记着这件事。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来这件事让您感到有些不被重视，您能告诉我更多您的感受吗？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"我没觉得她排挤我\",\"答应给她带把伞，结果忘了\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"我刚才听偏了，把没叫你吃饭当成了排挤。你记着的是自己答应了带伞，结果忘了。\",\"situation\":\"用户澄清室友没叫自己吃饭并非排挤，自己答应给室友带伞却忘了。\",\"correctedQuote\":\"我没觉得她排挤我。我是答应给她带把伞，结果忘了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来，你因为忘记给室友带伞而感到内疚，对吗？",
+        "{\"evidence\":\"你因为忘记给室友带伞而感到内疚\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"她后来淋着雨回来了\",\"结果忘了\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"你答应过给她带伞，结果忘了，她后来淋着雨回来。这件事搁在心里，确实不好受。\",\"situation\":\"用户答应给室友带伞却忘了，室友淋着雨回来。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "看到室友淋雨回来，您肯定是感到挺过意不去的。"
+      ]
+    ]
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "A",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"没抬头\"],\"eventOnly\":true,\"eventSubject\":\"通知\",\"action\":\"support\",\"reply\":\"老师念通知的时候，你一直没抬头。那会儿你心里在想什么？\",\"situation\":\"\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来，您似乎错过了老师说的一些重要信息呢。当时您在想些什么呢？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"没听清通知\",\"没抬头\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"我刚才理解偏了，以为你是紧张才没抬头。原来只是没听清通知，那现在想再确认一下通知的内容吗？\",\"situation\":\"老师念通知时用户没抬头，没听清通知内容。\",\"correctedQuote\":\"我没紧张，只是没听清通知。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来，你对这个情况感到有些无所谓呢。",
+        "{\"evidence\":\"\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"只漏听了集合地点\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"那就只是集合地点这一处没听清，别的都听到了。想确认的话，可以问问同学或再看一眼通知。\",\"situation\":\"用户没听清通知，只漏了集合地点。\",\"correctedQuote\":\"对，我只漏听了集合地点。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来你对这个小疏忽感到有些困扰呢。",
+        "{\"evidence\":\"\"}"
+      ]
+    ]
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "B",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"没抬头\"],\"eventOnly\":true,\"eventSubject\":\"老师念通知\",\"action\":\"support\",\"reply\":\"老师念通知的时候，你没抬头。\",\"situation\":\"\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"没紧张\",\"没听清通知\"],\"action\":\"support\",\"reply\":\"我刚才听偏了，以为你是因为紧张才没抬头。原来是通知没听清。\",\"situation\":\"老师念通知时用户没抬头，用户澄清自己没紧张，只是没听清通知。\",\"correctedQuote\":\"我没紧张，只是没听清通知。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"我只漏听了集合地点\",\"没听清通知\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"嗯，是漏听了集合地点，不是紧张。那现在这个地点你弄清楚了吗？\",\"situation\":\"用户没听清通知，只漏听了集合地点，并非紧张。\",\"correctedQuote\":\"对，我只漏听了集合地点。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ]
+    ]
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"一直没开口\"],\"action\":\"support\",\"reply\":\"一直没开口，那段时间坐在那儿，心里大概不太轻松。是不知道从哪儿接话，还是话到嘴边又咽回去了？\",\"situation\":\"小组讨论时用户一直没开口。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"我没觉得尴尬\",\"causeQuote\":\"原因我现在也说不好\",\"evidence\":[\"我没觉得尴尬\",\"原因我现在也说不好\"],\"action\":\"support\",\"reply\":\"好，我刚才猜偏了。没觉得尴尬，原因一时也说不好，那就先不用急着给它找个说法。\",\"situation\":\"小组讨论时用户一直没开口；用户不觉得尴尬，暂时也说不好原因。\",\"correctedQuote\":\"我没觉得尴尬。原因我现在也说不好。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ]
+    ]
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"小组讨论\",\"一直没开口\"],\"action\":\"support\",\"reply\":\"小组讨论里一直没开口，那种想说话又没接上的感觉，挺闷的。是当时没找到插话的时机，还是话到嘴边又咽回去了？\",\"situation\":\"用户在小组讨论中一直没有开口。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "听起来你在小组讨论中感到有些沉默。能和我分享一下，是什么让你觉得难以开口吗？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"我没觉得尴尬\",\"causeQuote\":\"原因我现在也说不好\",\"evidence\":[\"没觉得尴尬\",\"原因我现在也说不好\"],\"action\":\"support\",\"reply\":\"好，那我刚才理解偏了。没开口这件事，你自己也说不好原因，那就先不急着给它安个说法。\",\"situation\":\"用户在小组讨论中一直没有开口，但不觉得尴尬，原因自己也说不好。\",\"correctedQuote\":\"我没觉得尴尬。原因我现在也说不好。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "听起来您感到有些困惑，关于为什么在小组讨论中没有发言，是吗？",
+        "{\"evidence\":\"\"}"
+      ]
+    ]
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":true,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"想回家吃顿饭\",\"又想一个人安静待着\"],\"action\":\"support\",\"reply\":\"回家吃顿饭和一个人安静待着，这两样你都想要。周末就两天，好像得挑一个，又哪个都舍不得放下。\",\"situation\":\"周末想回家吃顿饭，又想一个人安静待着，两边都想要。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"eventOnly\":false,\"unsupportedSentences\":[]}"
+      ],
+      [
+        "{\"everydayIntention\":true,\"feelingQuote\":\"两边我都挺期待的，这才难选\",\"causeQuote\":\"\",\"evidence\":[\"两边我都挺期待的\",\"这才难选\"],\"action\":\"support\",\"reply\":\"两边都让你期待，所以哪边放下都可惜。周末就两天，这个难选本身也挺真实的。\",\"situation\":\"周末想回家吃顿饭，又想一个人安静待着，两边都期待，觉得难选。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}"
+      ]
+    ]
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":true,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"想回家吃顿饭\",\"又想一个人安静待着\"],\"action\":\"support\",\"reply\":\"回家吃顿饭是热闹，一个人待着是清静，这两样你其实都想要。周末两天，要不要一天留给家里，一天留给自己？\",\"situation\":\"周末想回家吃顿饭，又想一个人安静待着。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"eventOnly\":false,\"unsupportedSentences\":[]}",
+        "听起来您是想享受家的温馨同时也需要一些个人空间呢。回家的时光对您来说意味着什么？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"两边我都挺期待的，这才难选\",\"causeQuote\":\"\",\"evidence\":[\"两边我都挺期待的\",\"这才难选\"],\"action\":\"support\",\"reply\":\"两边都是你想要的，回家有回家的暖，一个人待着也有那份自在。难选，是因为哪边都舍不得放下。\",\"situation\":\"周末想回家吃顿饭，又想一个人安静待着，两边都期待，觉得难选。\",\"correctedQuote\":\"\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\",\"unsupportedSentences\":[]}",
+        "两边都有让您期待的地方，这确实是个难题。您能分享一下，回家和去朋友那分别有哪些吸引您的地方吗？"
+      ]
+    ]
+  }
+]

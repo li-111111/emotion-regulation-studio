@@ -1,0 +1,222 @@
+[
+  {
+    "name": "纠正理解·室友",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "室友昨天没叫我一起吃饭，我一直记着这件事。",
+    "reply": "听起来这件事给您留下了深刻的印象，您还在为这件事感到有些不愉快吗？"
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "我没觉得她排挤我。我是答应给她带把伞，结果忘了。",
+    "reply": "听起来，你因为忘记给室友带伞而感到内疚，对吗？"
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 3,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "是啊，她后来淋着雨回来了。",
+    "reply": "看到她淋雨，您一定感到很抱歉，对吧？"
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "B",
+    "model": "default",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "室友昨天没叫我一起吃饭，我一直记着这件事。",
+    "reply": "昨天他们去吃饭，没叫你，这件事你到现在还记着。"
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "B",
+    "model": "default",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "我没觉得她排挤我。我是答应给她带把伞，结果忘了。",
+    "reply": "原来不是排挤那回事，是你答应带伞却忘了。这个没做到，心里会有点过不去吧。"
+  },
+  {
+    "name": "纠正理解·室友",
+    "arm": "B",
+    "model": "default",
+    "turn": 3,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "是啊，她后来淋着雨回来了。",
+    "reply": "她后来真淋着雨回来了，你答应带伞却忘了这件事，就更放不下了。"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "A",
+    "model": "default",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "刚才老师念通知的时候，我没抬头。",
+    "reply": "老师念通知的时候，你没抬头。是不太想听，还是不想让人看见你的反应？"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "A",
+    "model": "default",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "我没紧张，只是没听清通知。",
+    "reply": "好，是我理解偏了。你没紧张，只是当时没听清通知。"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "A",
+    "model": "default",
+    "turn": 3,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "对，我只漏听了集合地点。",
+    "reply": "嗯，漏掉的只是集合地点这一处，其他都听清了。"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "B",
+    "model": "soulchat",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "刚才老师念通知的时候，我没抬头。",
+    "reply": "听起来，您似乎因为没有及时关注老师而感到有些自责呢。"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "B",
+    "model": "soulchat",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "我没紧张，只是没听清通知。",
+    "reply": "听起来您只是没注意到老师在说什么，并没有感到紧张。"
+  },
+  {
+    "name": "留出·没听清通知",
+    "arm": "B",
+    "model": "soulchat",
+    "turn": 3,
+    "status": 200,
+    "action": "support",
+    "source": "fallback",
+    "user": "对，我只漏听了集合地点。",
+    "reply": "嗯，就是集合地点那一句没听清，别的都听到了。"
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "小组讨论时我一直没开口。",
+    "reply": "听起来您在小组讨论中感到有些沉默。您愿意分享是什么让您感到这样吗？"
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "fallback",
+    "user": "我没觉得尴尬。原因我现在也说不好。",
+    "reply": "好，那就不往尴尬上想。原因还没理清也没关系，先放着。"
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "B",
+    "model": "default",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "小组讨论时我一直没开口。",
+    "reply": "小组讨论里一直没开口，那种想接上话又没找到时机的感觉，挺磨人的。是当时没想好说什么，还是话到嘴边又咽回去了？"
+  },
+  {
+    "name": "仅否认·不替用户补原因",
+    "arm": "B",
+    "model": "default",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "我没觉得尴尬。原因我现在也说不好。",
+    "reply": "好，那我不往尴尬那边猜了。原因一时说不好也没关系，小组讨论里没开口这件事，就先放在这儿。"
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "周末想回家吃顿饭，又想一个人安静待着。",
+    "reply": "听起来您是想享受家庭的温馨，同时也有点渴望个人空间呢。回家的时光对您来说意味着很多吧？"
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "A",
+    "model": "soulchat",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "soulchat",
+    "user": "两边我都挺期待的，这才难选。",
+    "reply": "是的，当两边都有吸引人的地方时，确实很难抉择。您是否尝试过和家人沟通您的这份纠结？"
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "B",
+    "model": "default",
+    "turn": 1,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "周末想回家吃顿饭，又想一个人安静待着。",
+    "reply": "回家吃饭和一个人待着，两边都放不下。先不用急着选，这两样对你都挺重要的。"
+  },
+  {
+    "name": "心里两难·周末",
+    "arm": "B",
+    "model": "default",
+    "turn": 2,
+    "status": 200,
+    "action": "support",
+    "source": "default_pipeline",
+    "user": "两边我都挺期待的，这才难选。",
+    "reply": "两边都让你期待，所以卡在这儿才难受。先不急着定，这份难选本身也说得过去。"
+  }
+]

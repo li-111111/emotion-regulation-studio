@@ -1,0 +1,86 @@
+[
+  {
+    "name": "健身两难",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"健身好累\",\"causeQuote\":\"\",\"evidence\":[\"健身好累\",\"可我也觉得挺重要\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"健身确实累，你又觉得它重要，这两头拉扯着，难怪会卡住。要不先别急着定该不该坚持，先看看现在这份累是身体还没缓过来，还是每次去之前心里就先沉一下。\",\"situation\":\"用户在健身这件事上感到累，同时又觉得它重要，不知道该怎么做。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"我最担心的是今天停一天，以后就都不去了\",\"causeQuote\":\"\",\"evidence\":[\"今天停一天\",\"以后就都不去了\"],\"action\":\"support\",\"reply\":\"你怕的不是今天歇这一下，是怕这一歇，往后就再也接不上了。这个担心挺实在的。要不今天先不定“停”还是“不停”，只定下一次去的时间，把它写在日历上？\",\"situation\":\"用户担心健身停一天后，以后就都不去了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ]
+    ]
+  },
+  {
+    "name": "健身两难",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"健身好累\",\"causeQuote\":\"\",\"evidence\":[\"健身好累\",\"可我也觉得挺重要\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"健身让你觉得累，可你又不想把它放下，这两头都在拉扯你。先不用急着决定怎么办，累是真的，看重也是真的。\",\"situation\":\"用户觉得健身很累，同时又认为健身挺重要，不知道该怎么做。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "听起来，您对健身既感到疲惫又觉得重要，这种矛盾让您有些困扰。您愿意分享一下，是什么让您觉得健身很重要，又是什么让您感到累呢？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"担心\",\"causeQuote\":\"\",\"evidence\":[\"今天停一天，以后就都不去了\"],\"action\":\"support\",\"reply\":\"你怕的不是今天歇一天，是这一歇就断了。停一天和以后都不去，中间其实还隔着好几次选择。\",\"situation\":\"用户担心健身停一天之后就不会再去了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "您担心一旦有一天中断，之后可能就难以坚持下去。这种担忧让您感到压力，对吧？"
+      ]
+    ]
+  },
+  {
+    "name": "纠正理解",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"挺沮丧的\",\"causeQuote\":\"\",\"evidence\":[\"实验报告一直没写完\",\"挺沮丧的\"],\"action\":\"support\",\"reply\":\"报告一直卡在那里没写完，心里挺沮丧的。是写到某一部分就推不动了，还是拖得久了有些提不起劲？\",\"situation\":\"实验报告一直没写完，用户感到沮丧。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"好累\",\"causeQuote\":\"\",\"evidence\":[\"健身好累\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"报告先放一边，说说健身。是练完那种整个人被掏空的感觉，还是想到要去就有点提不起劲？\",\"situation\":\"用户想聊健身很累。\",\"topicChanged\":true,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ]
+    ]
+  },
+  {
+    "name": "纠正理解",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"挺沮丧的\",\"causeQuote\":\"\",\"evidence\":[\"实验报告一直没写完\",\"挺沮丧的\"],\"action\":\"support\",\"reply\":\"实验报告一直没写完，卡在那儿，心里挺沮丧的。是写不下去，还是写写停停拖得久了？\",\"situation\":\"实验报告一直没写完，用户感到沮丧。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "听起来您对没能完成实验报告感到有些失望，这很正常。您能分享一下具体是哪些部分让您感到困难吗？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"好累\",\"causeQuote\":\"\",\"evidence\":[\"健身好累\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"好，报告先放一边。健身练下来，这会儿就是觉得累。是身体酸得厉害，还是那种提不起劲的累？\",\"situation\":\"用户想聊健身，觉得健身好累。\",\"topicChanged\":true,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "听起来您最近在健身方面投入了不少精力呢。能分享一下是什么让您感到累吗？"
+      ]
+    ]
+  },
+  {
+    "name": "只想说说",
+    "arm": "A",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"长椅没了\"],\"eventOnly\":true,\"eventSubject\":\"长椅\",\"action\":\"support\",\"reply\":\"你和爷爷路过店门口，发现那张长椅不见了。\",\"situation\":\"用户和爷爷路过店门口，发现长椅没了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "听起来，那张长椅对您来说意义非凡呢。您能分享更多关于它的感受吗？"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"长椅没了\",\"我就想说说\"],\"action\":\"support\",\"reply\":\"好，那就说说。长椅没了，爷爷本来能坐会儿的地方也没了。\",\"situation\":\"今天和爷爷路过店门口，发现长椅没了；用户只想说说，不需要办法。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}",
+        "您想为爷爷找一个休息的地方，这显示了您对他的关心。看到长椅不在，您心里感觉怎样？"
+      ]
+    ]
+  },
+  {
+    "name": "只想说说",
+    "arm": "B",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"长椅没了\"],\"eventOnly\":true,\"eventSubject\":\"长椅\",\"action\":\"support\",\"reply\":\"长椅没了。你和爷爷路过的时候，是突然发现它不见了吗？\",\"situation\":\"用户和爷爷路过店门口，发现长椅不见了。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ],
+      [
+        "{\"everydayIntention\":false,\"feelingQuote\":\"\",\"causeQuote\":\"\",\"evidence\":[\"长椅没了\",\"我就想说说，不用帮我想办法\"],\"eventOnly\":false,\"action\":\"support\",\"reply\":\"好，那我不出主意。长椅没了，你和爷爷路过的时候，是想先坐会儿吧。\",\"situation\":\"今天和爷爷路过店门口，发现长椅没了；想说说，不需要办法。\",\"topicChanged\":false,\"activity\":null,\"mediaId\":null,\"taskGoal\":\"\"}"
+      ]
+    ]
+  }
+]

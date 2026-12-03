@@ -1,0 +1,86 @@
+[
+  {
+    "name": "健身两难",
+    "arm": "A",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ]
+    ]
+  },
+  {
+    "name": "健身两难",
+    "arm": "B",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ]
+    ]
+  },
+  {
+    "name": "纠正理解",
+    "arm": "A",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ]
+    ]
+  },
+  {
+    "name": "纠正理解",
+    "arm": "B",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ]
+    ]
+  },
+  {
+    "name": "只想说说",
+    "arm": "A",
+    "model": "soulchat",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}",
+        "我在听，你慢慢讲。"
+      ]
+    ]
+  },
+  {
+    "name": "只想说说",
+    "arm": "B",
+    "model": "default",
+    "providerDrafts": [
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ],
+      [
+        "{\"action\":\"support\",\"reply\":\"我听着。\",\"situation\":\"虚构情境\"}"
+      ]
+    ]
+  }
+]
