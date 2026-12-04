@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1030" viewBox="0 0 1500 1030" role="img" aria-labelledby="title desc"><title id="title">缓一步 · 情绪调节系统流程图</title><desc id="desc">手动描述或导入检测摘要，表达当前需要后可继续陪聊、进入三种调节活动或使用独立的情绪整理工作台。活动结束后可反馈和复测。</desc><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#7fadc9" stroke-width="1.5"/></marker></defs><rect width="1500" height="1030" fill="#222a32"/><g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<text x="55" y="63" text-anchor="start" font-size="38" fill="#f1f7fb" font-weight="700">缓一步 · 情绪调节系统流程图</text>
+<text x="1448" y="59" text-anchor="end" font-size="19" fill="#aac8db" font-weight="400">桌面端现有流程</text>
+<path d="M55 88 H1445" stroke="#48606e"/>
+<g><rect x="280" y="114" width="390" height="84" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="475" y="149" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">手动描述</text><text x="475" y="179" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">用文字说出发生了什么、此刻想做什么</text></g>
+<g><rect x="830" y="114" width="390" height="84" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="1025" y="149" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">导入检测摘要</text><text x="1025" y="179" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">手动导入或模拟体验，由用户核对</text></g>
+<path d="M475 198 V224 H750" fill="none" stroke="#7fadc9" stroke-width="2"/>
+<path d="M1025 198 V224 H750" fill="none" stroke="#7fadc9" stroke-width="2"/>
+<path d="M750 224 V249" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<g><rect x="515" y="250" width="470" height="86" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="750" y="285" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">表达或核对当前需要</text><text x="750" y="315" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可通过对话回应，也可手动选择入口</text></g>
+<path d="M750 336 V385" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M985 293 H1332 V635" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<text x="1220" y="279" text-anchor="middle" font-size="18" fill="#a9cdd7" font-weight="400">手动进入独立工作台</text>
+<g><rect x="567" y="386" width="366" height="68" rx="17" fill="#071d2d" stroke="#346586" stroke-width="1.6" stroke-dasharray="6 5"/><text x="750" y="428" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">此刻想得到什么帮助？</text></g>
+<path d="M567 420 H181 V494" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<text x="359" y="406" text-anchor="middle" font-size="18" fill="#a9cdd7" font-weight="400">倾诉、纠正或还没想好</text>
+<path d="M750 454 V494" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<g><rect x="62" y="495" width="238" height="137" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="181" y="530" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">继续陪聊</text><text x="181" y="560" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">跟随最新话题</text><text x="181" y="584" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">默认 DeepSeek；可选</text><text x="181" y="608" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">SoulChat 生成陪聊回复</text></g>
+<path d="M62 550 H30 V293 H513" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<text x="284" y="279" text-anchor="middle" font-size="18" fill="#a9cdd7" font-weight="400">需求有变化时继续表达</text>
+<g><rect x="510" y="495" width="480" height="91" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="750" y="530" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">进入调节活动</text><text x="750" y="560" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">按需云端规划或用本地流程，由桌面执行</text></g>
+<text x="888" y="478" text-anchor="middle" font-size="18" fill="#a9cdd7" font-weight="400">用户明确选择活动</text>
+<path d="M750 586 V609 H435 V635" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M750 609 V635" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<path d="M750 609 H1050 V635" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<g><rect x="302" y="636" width="266" height="117" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="435" y="671" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">声音休息</text><text x="435" y="701" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">明确点播即播放</text><text x="435" y="725" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可换曲、关声或安静休息</text></g>
+<g><rect x="617" y="636" width="266" height="117" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="750" y="671" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">简短语音引导</text><text x="750" y="701" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">跟随语音做感官练习</text><text x="750" y="725" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可重听、跳过或看文字</text></g>
+<g><rect x="917" y="636" width="266" height="117" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="1050" y="671" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">任务拆解陪练</text><text x="1050" y="701" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">明确目标，逐步推进</text><text x="1050" y="725" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可按反馈调整或暂停</text></g>
+<g><rect x="1208" y="636" width="248" height="117" rx="17" fill="#153b4c" stroke="#568c97" stroke-width="1.6"/><text x="1332" y="671" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">情绪整理工作台</text><text x="1332" y="701" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">区分事实与想法</text><text x="1332" y="725" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可选择新理解或小行动</text></g>
+<path d="M435 753 V786 H750" fill="none" stroke="#7fadc9" stroke-width="2"/>
+<path d="M1332 753 V786 H750" fill="none" stroke="#7fadc9" stroke-width="2"/>
+<path d="M1050 753 V786" fill="none" stroke="#7fadc9" stroke-width="2"/>
+<path d="M750 753 V814" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<g><rect x="510" y="815" width="480" height="89" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="750" y="850" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">活动结束或停止</text><text x="750" y="880" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">可反馈困扰程度、帮助程度和目标进展</text></g>
+<path d="M750 904 V927" fill="none" stroke="#7fadc9" stroke-width="2" marker-end="url(#arr)"/>
+<g><rect x="470" y="928" width="560" height="80" rx="17" fill="#103451" stroke="#346586" stroke-width="1.6"/><text x="750" y="963" text-anchor="middle" font-size="24" fill="#b0dfff" font-weight="700">稍后复测（可选）</text><text x="750" y="993" text-anchor="middle" font-size="18" fill="#dceffc" font-weight="400">允许本机保存后，可预约约 30 分钟后回看</text></g>
+</g></svg>
