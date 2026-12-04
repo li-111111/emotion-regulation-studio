@@ -1,6 +1,6 @@
 # 缓一步 · 独立情绪调节助手
 
-[情绪调节系统流程图（高清 PNG）](reports/regulation-flow.png) · [可缩放矢量版](reports/regulation-flow.svg)
+[技术流程图：判断依据、模型分工与执行（PNG）](reports/regulation-technical-flow.png) · [技术图矢量版](reports/regulation-technical-flow.svg) · [用户操作流程图](reports/regulation-flow.png)
 
 ## SoulChat 2.0 陪聊实验
 
