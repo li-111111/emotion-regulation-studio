@@ -18,6 +18,16 @@ Electron 桌面应用与 Node.js 规划网关。应用提供声音休息、简�
 
 **当前进度（0.10.1，2026-11-29 同步）**　口语点播、停播和复测中切换活动已完成。11 月 28 日使用打包程序复验了 22 个情景，61 轮操作断言全部通过。[逐轮复验报告](reports/0.10.1-dialogue-acceptance.txt)
 
+### 队友复跑 61 轮桌面验收
+
+在 Windows 桌面会话中检出本仓库，安装 Node.js 24，在仓库根目录运行 `npm ci`。脚本启动 Electron 桌面和临时本机网关，每个情境使用独立测试用户目录。
+
+- `npm run test:acceptance` 默认运行 51 轮：离线 36、模拟网关 9、停播复核 6。无需模型密钥。
+- 完整 61 轮：按 `.env.example` 配置自己的 DeepSeek 服务（`MODEL_API_KEY`、`MODEL_NAME`、`MODEL_BASE_URL`），运行 `npm run test:acceptance -- all`。新增的 10 轮联网桌面操作中，实际请求模型的回合会产生 API 用量。也可以用 `-- live` 单独复验这 10 轮。
+- 默认验收当前源码。核对 Windows 解包版时，先运行 `npm run package:win -- --dir`，再在 PowerShell 设置 `$env:STUDIO_TEST_EXE=(Resolve-Path 'dist/win-unpacked/缓一步.exe').Path`，运行同一条验收命令。
+
+每次生成独立的 `.local/desktop-acceptance/run-*/report.json`，终端会打印路径。报告记录代码版本、验收目标、各轮输入、预期、实测音轨与活动状态、计时器和模型调用次数。播放检查要求媒体处于播放状态、播放时间已推进、音量大于零，且曲目与预期相符。关声检查还要求媒体停止、休息活动继续且倒计时有下降。如有断言未通过，命令返回非零状态；运行中断时可查看已完成情境的记录。
+
 队友接手请看[项目交接与论文导读](HANDOFF.md)，其中包含可演示情景、换机启动步骤、当前验收范围和历史基线。
 
 ## 快速开始
