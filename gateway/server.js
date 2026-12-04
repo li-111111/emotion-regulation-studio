@@ -47,9 +47,20 @@ function authorized(req, token) {
   const got = Buffer.from(req.headers.authorization || ''); const expected = Buffer.from('Bearer '+token);
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
+const MAX_REQUEST_BYTES = 96 * 1024;
 async function readBody(req) {
-  let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > 24000) throw Error('请求过大'); }
-  return JSON.parse(body);
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
+    bytes += chunk.length;
+    if (bytes > MAX_REQUEST_BYTES) {
+      req.resume();
+      throw Error('请求过大');
+    }
+    chunks.push(chunk);
+  }
+  const json = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(Buffer.concat(chunks, bytes));
+  return JSON.parse(json);
 }
 export function validateRequest(body) {
   const c = body.context;
