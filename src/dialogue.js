@@ -25,6 +25,7 @@ const trackMatchers = {
 const act = (action, fields = {}) => ({action, ...fields});
 const exampleOrQuote = /^(?:如果|假如|比如|例如|要是|假设|万一|他说|她说)|[“「『"'‘]/u;
 const preferences = ['open','listen','ideas'];
+export const musicQuestion = '要把音乐调轻一点，还是先关掉？照现在这样放着也可以。';
 
 export function explicitTopicChange(text) {
   const phrase = normalize(text);
@@ -50,6 +51,34 @@ export function dialoguePreference(text) {
 
 const requestPrefix = /^(?:那|好[,]?)?(?:我)?(?:现在)?(?:想要?|要|可以|能不能|能否|能|请|麻烦你?|咱们|我们)?(?:给我|帮我)?(?:先|一起|就)*\s*/u;
 const politeQuestion = /^(?:能不能|能否|能|可不可以|可以)/u;
+
+// 只在桌面确认音乐正在播放时使用。识别回答时保留否定与条件，
+// “嗯”不能替用户从多个选项中选一个。
+export function playingMusicReply(text, context) {
+  const phrase = normalize(text);
+  if (exampleOrQuote.test(phrase) || /如果|假如|要不要|要是|假设|(?:他说|她说|室友说)|还是.{0,5}(?:关|调低)|或者/u.test(phrase)) return null;
+  const clauses = phrase.split(/[,。；;！!]/u).map(part=>part.trim()).filter(Boolean);
+  const lower = /^(?:请|麻烦|帮我|把|先|再|那就|就)*(?:音乐|音量|声音)?(?:再)?(?:(?:调小|调低|调轻|小声|轻声|轻|小)(?:一?点(?:儿)?声?|些)|(?:调低|降低)音量)(?:吧|好[了啦]|就好|就行)?$/u;
+  const off = /^(?:那就|请|先|把)*(?:音乐|这首歌|声音)?(?:关掉|关了|关一下|停掉|暂停音乐)(?:吧|就好|好了)?$/u;
+  const keep = /^(?:音乐|声音)?(?:先|就|还|继续)*(?:照旧|保持原样|照常放|这么放着|这样放着|继续放|放着|不用调|不用改|不用关|别关)(?:了|吧|就好|好了|就行)?$/u;
+  // “别关，小声点”和“小声点，别关”都要求降低音量。较晚的明确选择可改口。
+  const choices = clauses.map(part=>lower.test(part) ? 'volume_down' : off.test(part) ? 'mute' : keep.test(part) ? 'keep' : null);
+  if (choices.some(Boolean) && !/算了|没决定|还没想好|不确定|不是说|要不要|[?？]|吗/u.test(text)) {
+    const last = choices.findLastIndex(Boolean);
+    if (choices[last] === 'keep' && choices[last-1] === 'volume_down' && /^(?:音乐)?(?:不用关|别关)/u.test(clauses[last])) return act('volume_down');
+    if (choices[last] !== 'keep') {
+      if (context !== 'pending' && choices[last] === 'mute' && !/(?:音乐|这首歌|声音)/u.test(clauses[last])) return null;
+      if (clauses.slice(last+1).some(part=>!/^(?:我想|我先|我在|我好|我只是|让我|想安静)/u.test(part))) return null;
+      return act(choices[last]);
+    }
+    return act(choices.includes(null) ? 'keep_listening' : 'keep_music');
+  }
+  if (context === 'pending' && /^(?:嗯+|好[吧的啊呀]?|可以|行[吧啊]?|算了|不用了|都行|随便|不确定|还没想好)$/u.test(phrase)) return act('keep_music');
+  if (context !== 'available' || /(?:不是|不怪|无关|没关系|没有影响|不影响|不打扰|(?:不会|没有|并没|并不)(?:让我)?(?:分心|走神|更乱)|只是想说|只想吐槽|隔壁|楼上|楼下|外面|昨天听)/u.test(phrase)) return null;
+  const mentionsTrack = /这首|这段(?:歌|音乐|旋律)|音乐|曲子|背景声|伴奏|旋律|节奏|歌声/u.test(phrase);
+  const interference = /分心|走神|太响|有点响|有点吵|太吵|听不清|(?:更|有点|有些)乱|静不下来|集中不了|没法集中|难以集中|读不进|看不进|有点打扰|影响.{0,4}(?:思路|注意力)/u.test(phrase);
+  return mentionsTrack && interference ? act('ask_music') : null;
+}
 
 function musicCommand(phrase, playingActivity) {
   if (exampleOrQuote.test(phrase) || /如果|假如|(?<!主)要是|假设|万一|(?:说|问|写着|提到)\s*[:,]/u.test(phrase)) return null;
@@ -141,6 +170,7 @@ export function dialogueRequest(raw) {
       return {role:row.role,text:textField(row.text,1000)};
   });
   return {phase:raw.phase, activity:raw.activity ?? null, text, preference,
+    canAskMusic:raw.canAskMusic === true && raw.phase === 'running' && raw.activity === 'break' && preference !== 'listen',
     situation:textField(raw.situation ?? '', 1000), step:textField(raw.step ?? '', 500),
     recent:preference === 'ideas' ? recent.filter(row=>
       row.role === 'user' ? dialoguePreference(row.text) !== 'listen' : !/(?:我|咱们)(?:先)?不给建议|只听你说/u.test(row.text)) : recent,
@@ -152,6 +182,11 @@ export function dialogueResult(raw, input) {
   const situation = textField(raw.situation ?? '', 400);
   const topicChanged = raw.topicChanged ?? false;
   if (typeof topicChanged !== 'boolean' || (topicChanged && !situation)) throw Error('新话题信息无效');
+  if (raw.action === 'ask_music') {
+    if (input.canAskMusic === true && input.phase === 'running' && input.activity === 'break' && input.preference !== 'listen' && !topicChanged)
+      return act('ask_music',{reply:musicQuestion});
+    throw Error('当前无需询问音乐');
+  }
   if (!['support','clarify','choose','adjust'].includes(raw.action)) throw Error('对话动作无效');
   if (!reply) throw Error('回复为空');
   // 云端看不到播放器。操作回执由桌面产生，拦下云端误写的回执。

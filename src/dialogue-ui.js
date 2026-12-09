@@ -1,5 +1,5 @@
 import {ACTIVITIES, MEDIA} from './core.js';
-import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue} from './dialogue.js';
+import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue, musicQuestion, playingMusicReply} from './dialogue.js';
 
 const {opening, helpful:helpPrompt} = dialogueLines;
 
@@ -12,6 +12,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   let preference = 'open', suggestedActivity = null, supporting = false;
   let revision = 0, waiting = false, awaitingModel = false;
   let spoken = '';
+  let askedPlayback = null, pendingMusic = false;
 
   function log(role, text, sourceLabel) {
     const entry = document.createElement('li');
@@ -82,6 +83,8 @@ export function mountDialogue({api, settings, state, voice, command}) {
 
   function interrupt() {
     revision++;
+    askedPlayback = null;
+    pendingMusic = false;
     waiting = false;
     awaitingModel = false;
     api.cancelDialogue();
@@ -95,6 +98,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   }
 
   async function changeTopic(next) {
+    pendingMusic = false;
     if (review) await finishReview();
     situation = next;
     turns = [];
@@ -156,6 +160,14 @@ export function mountDialogue({api, settings, state, voice, command}) {
 
   async function handle(result, text, token) {
     switch (result.action) {
+      case 'ask_music':
+        askedPlayback = state().musicPlayback;
+        pendingMusic = true;
+        say(musicQuestion);
+        return;
+      case 'keep_music':
+        say('好，音乐先照旧。');
+        return;
       case 'support':
         supporting = true;
         say(result.reply,result.reply,result.sourceLabel);
@@ -267,7 +279,20 @@ export function mountDialogue({api, settings, state, voice, command}) {
     const topicChange = explicitTopicChange(text);
     const requestedPreference = dialoguePreference(topicChange ?? text);
     let result = localDialogue(text, currentPhase(), state().record?.activity);
-    const interruptForMusic = awaitingModel && result?.action === 'choose' && result.activity === 'break';
+    const playback = state().musicPlayback;
+    const answeringMusic = pendingMusic && playback != null && askedPlayback === playback && topicChange === null;
+    const canAskMusic = playback != null && playback !== askedPlayback && (requestedPreference ?? preference) !== 'listen' && topicChange === null;
+    let listenThisTurn = false;
+    if (currentPhase() === 'running' && playback != null && topicChange === null) {
+      const choice = playingMusicReply(text, answeringMusic ? 'pending' : canAskMusic ? 'available' : 'playing');
+      if (choice && (!result || (answeringMusic && choice.action === 'keep_music' && result.action === 'stop'))) {
+        if (choice.action === 'keep_listening') listenThisTurn = true;
+        else result = choice;
+      }
+      if (answeringMusic && !result && requestedPreference !== 'ideas') listenThisTurn = true;
+    }
+    const interruptForMusic = awaitingModel && ((result?.action === 'choose' && result.activity === 'break') ||
+      ['volume_down','volume_up','keep_music'].includes(result?.action));
     if (waiting && !interruptForMusic && topicChange === null && requestedPreference !== 'listen' && !['stop','mute'].includes(result?.action)) {
       $('dialogue-status').textContent = '正在处理上一句。可以回复「停一下」立即停止。';
       return;
@@ -295,6 +320,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
       const recent = turns.slice();
       log('user',text);
       if (topicChange !== null) turns = topicChange ? [{role:'user',text:topicChange}] : [];
+      pendingMusic = false;
       const accepted = suggestedActivity && acceptsSuggestion(text,suggestedActivity.activity);
       if (accepted) result = suggestedActivity;
       suggestedActivity = null;
@@ -312,7 +338,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
       if (!result && newText && settings().cloud && ['choose','running'].includes(phase)) {
         awaitingModel = true;
         $('dialogue-status').textContent = '正在理解你的回复…';
-        const request = {text:newText,phase,activity:record?.activity ?? null,situation,preference,
+        const request = {text:newText,phase,activity:record?.activity ?? null,situation,preference:listenThisTurn ? 'listen' : preference,canAskMusic,
           step:record?.plan.steps[record.index]?.text ?? '',recent};
         try {
           const trial = $('soulchat').checked && phase === 'choose';
@@ -328,6 +354,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
           if (token === revision) $('dialogue-status').textContent = '云端对话暂不可用，你可以接着聊或使用手动操作。';
         }
         if (token !== revision || state().record !== record || record?.version !== recordVersion || state().revision !== manualRevision) return;
+        if (result?.action === 'ask_music' && state().musicPlayback !== playback) return;
         awaitingModel = false;
         if (result?.topicChanged && topicChange === null) {
           await changeTopic(result.situation);
@@ -354,7 +381,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
       else if (token === revision) {
         if (topicChange === '') say('好，刚才那件事先放一放。你现在想聊什么？');
         else if (topicChange !== null) say('好，我们就聊你刚才说的这件事。你可以慢慢说。');
-        else if (preference === 'listen') say('好，你接着说就行。我在听。');
+        else if (preference === 'listen' || listenThisTurn || playback != null) say('好，你接着说就行。我在听。');
         else say(fallback(phase));
       }
     } catch {

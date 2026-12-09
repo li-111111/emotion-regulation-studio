@@ -732,7 +732,9 @@ async function dialogueCommand(action, value) {
 }
 
 dialogue=mountDialogue({api,settings:()=>data.settings,
-  state:()=>({record:session?.record,revision:request,goalQuestion:$('goal-question').textContent}),
+  state:()=>({record:session?.record,revision:request,goalQuestion:$('goal-question').textContent,
+    musicPlayback:session?.record.status === 'running' && session.record.activity === 'break' &&
+      player.voice && !player.voice.paused && !player.voice.ended && player.volume > 0 ? player.generation : null}),
   voice:dialogueVoice,command:dialogueCommand});
 on('resume-paused','click',()=>resumeTask());
 settingsUI();renderSelection();updateDue();

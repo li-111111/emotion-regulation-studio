@@ -18,6 +18,8 @@ const server = createGateway({MODEL_API_KEY:'test'}, async (_url,options)=>{
     if (request.text === '等等，我还需要想一下') await new Promise(resolve=>{pendingReply=resolve;});
     const response = request.text === '我想歇一会儿，你有什么提议' ? {
       action:'choose',activity:'break',mediaId:'guitar',reply:'听会儿吉他怎么样？',situation:'考前想歇一会儿'
+    } : request.text === '那几拍老让我跟丢刚刚读到的地方' && request.canAskMusic ? {
+      action:'ask_music',reply:'想调整一下吗？'
     } : request.situation.includes('健身') ? {
       action:'support',reply:request.preference==='listen' ? '健身这件事确实让你很累。你可以继续说。'
         : '你挺看重健身，但每次都练一小时也会累。可以先看看是不是原来的安排太费力。',
@@ -46,14 +48,55 @@ try {
     await id('dialogue-reply').press('Enter');
   };
   const latest = ()=>page.locator('#dialogue-log .assistant').last();
+  await page.waitForFunction(()=>typeof document.getElementById('dialogue-open')?.onclick === 'function');
   // 未配置云端、未导入检测结果、未填自评时也能直接点播。
   await id('dialogue-open').click();
   await expect(id('soulchat')).toBeHidden();
   await id('dialogue-read').uncheck();
+  await page.evaluate(()=>{
+    const play=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(...args){
+      if (this.loop) window.testMusic=this;
+      return play.apply(this,args);
+    };
+  });
+  const isAudible=()=>page.evaluate(()=>Boolean(window.testMusic && !window.testMusic.paused &&
+    window.testMusic.currentTime>0 && window.testMusic.volume>0));
   await answer('来点音乐听一听');
   await expect(id('audio-status')).toHaveText('正在播放纯音乐');
   await expect(latest()).toContainText('舒缓钢琴');
   assert.equal((await records())[0].context.pre,null);
+  const initialVolume=Number(await id('volume').inputValue());
+  await answer('这个公式看了三遍还是没懂，真烦');
+  await expect(latest()).toContainText('我在听');
+  const complaint='这首挺好，可我现在看公式，脑子更乱了。';
+  await answer(complaint);
+  await expect(latest()).toContainText('调轻一点');
+  assert.equal(Number(await id('volume').inputValue()),initialVolume);
+  await expect.poll(isAudible).toBe(true);
+  await answer('嗯');
+  await expect(latest()).toContainText('先照旧');
+  assert.equal(Number(await id('volume').inputValue()),initialVolume);
+  await answer('换成爵士');
+  await expect(latest()).toContainText('轻摇');
+  await answer(complaint);
+  await expect(latest()).toContainText('调轻一点');
+  await answer('别关，小声点就好');
+  await expect(id('volume')).toHaveValue(String(initialVolume-5));
+  await expect.poll(isAudible).toBe(true);
+  await answer('换成吉他');
+  await expect(latest()).toContainText('弦乐');
+  await answer(complaint);
+  await expect(latest()).toContainText('调轻一点');
+  await answer('就这么放着吧，我只是看不懂这道题，有点烦');
+  await expect(latest()).toContainText('我在听');
+  await expect.poll(isAudible).toBe(true);
+  await answer('换成爵士');
+  await expect(latest()).toContainText('轻摇');
+  await answer('我只想吐槽，这首让我分心');
+  await expect(latest()).toContainText('我在听');
+  await answer(complaint);
+  await expect(latest()).toContainText('我在听');
   await answer('停一下');
   await expect(latest()).toContainText('已停止');
   await id('dialogue-close').click();
@@ -73,6 +116,13 @@ try {
   await expect(id('audio-status')).toHaveText('正在播放纯音乐');
   await expect(latest()).toContainText('温柔弦乐');
   assert.equal(dialogueCalls,callsAtOffer);
+  await answer('那几拍老让我跟丢刚刚读到的地方');
+  await expect(latest()).toContainText('调轻一点');
+  await expect.poll(isAudible).toBe(true);
+  await answer('先关了，我想安静看会儿');
+  await expect(latest()).toContainText('计时继续');
+  await expect.poll(isAudible).toBe(false);
+  assert.equal((await records())[0].status,'running');
   await answer('停一下');
   await expect(latest()).toContainText('已停止');
   await id('dialogue-read').check();
@@ -87,7 +137,7 @@ try {
   await answer('我有点不知道怎么开始，手边的实验记录还缺一张图。');
   await expect(latest()).toContainText('先做一小步吗');
   await expect(latest()).toContainText('未配置 SoulChat');
-  assert.equal(dialogueCalls,callsAtOffer+1);
+  assert.equal(dialogueCalls,callsAtOffer+2);
   await answer('我不是因为报告没写完，是刚才开会的事');
   await expect(latest()).toContainText(/按你刚才|先做一小步/);
   await answer('任务拆解');
@@ -202,6 +252,7 @@ try {
 } catch (error) {
   if (page) {
     console.error('Dialogue calls:',dialogueCalls,'Status:',await page.locator('#dialogue-status').textContent());
+    console.error((await page.pageErrors()).map(error=>error.message));
   }
   throw error;
 } finally {

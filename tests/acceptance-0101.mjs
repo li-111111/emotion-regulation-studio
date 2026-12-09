@@ -78,10 +78,10 @@ for(const mode of modes){
       for(const key of ['ELECTRON_RUN_AS_NODE','MODEL_API_KEY','GATEWAY_TOKEN','TTS_API_KEY','SOULCHAT_API_KEY']) delete env[key];
       let app;
       try {
-        app=await electron.launch(exe ? {executablePath:exe,args:[],env} : {args:[root],cwd:root,env});
+        app=await electron.launch(exe ? {executablePath:exe,args:[],env} : {args:['.'],cwd:root,env});
         const page=await app.firstWindow();
         const id=x=>page.locator('#'+x);
-        await id('dialogue-open').waitFor();
+        await page.waitForFunction(()=>typeof document.getElementById('dialogue-open')?.onclick === 'function');
         await page.evaluate(()=>{
           window.qaMedia=[];
           const play=HTMLMediaElement.prototype.play;

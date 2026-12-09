@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptsSuggestion, dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue} from '../src/dialogue.js';
+import {acceptsSuggestion, dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue, playingMusicReply} from '../src/dialogue.js';
+
+test('播放中的澄清区分音量、关声、维持原样和继续倾诉',()=>{
+  for (const text of ['这首挺好，可我现在看公式，脑子更乱了。','这段旋律让我分心']) {
+    assert.equal(playingMusicReply(text,'available')?.action,'ask_music',text);
+    assert.equal(playingMusicReply(text,'playing'),null);
+  }
+  for (const text of ['这个公式我看了三遍还是没懂，真烦','隔壁的音乐太吵','不是音乐让我分心','这首并没有让我走神','老师说「这首让我走神」']) {
+    assert.equal(playingMusicReply(text,'available'),null,text);
+  }
+  for (const [text, action] of [
+    ['小点声吧','volume_down'],['音乐小点，别关','volume_down'],['别关，小声点就好','volume_down'],
+    ['先关了，我想安静看会儿','mute'],['就这么放着吧，我只是看不懂这道题，有点烦','keep_listening'],
+    ['嗯','keep_music'],['不用了','keep_music'],['小点声，算了',undefined],['如果先关了呢',undefined],
+    ['音乐关了吗？',undefined],['先关了，等下，先别动',undefined]
+  ]) assert.equal(playingMusicReply(text,'pending')?.action,action,text);
+});
+
+test('云端仅在桌面允许且音乐播放时可请求澄清，不能选定操作',()=>{
+  const request={phase:'running',activity:'break',canAskMusic:true,text:'耳边这段一直打断我的思路',recent:[]};
+  const raw={action:'ask_music',reply:'我替你关了。'};
+  assert.match(dialogueResult(raw,dialogueRequest(request)).reply,/调轻/);
+  for (const changes of [{preference:'listen'},{activity:'task_split'},{phase:'choose'},{canAskMusic:false}]) {
+    assert.throws(()=>dialogueResult(raw,dialogueRequest({...request,...changes})));
+  }
+});
 
 test('口语播控接受末句请求与礼貌问句，复测中可重新点播',()=>{
   for (const text of ['作业写得有点烦，给我放点音乐吧','能给我放点音乐吗？','帮我放首轻音乐吧','我不想打分，来点音乐听听']) {
