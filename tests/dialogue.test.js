@@ -18,6 +18,27 @@ test('播放中的澄清区分音量、关声、维持原样和继续倾诉',()=
   ]) assert.equal(playingMusicReply(text,'pending')?.action,action,text);
 });
 
+test('序号只解释当前音乐问题，后说的明确选择优先',()=>{
+  for (const [text, expected] of [['第一个','volume_down'],['那就第二个吧','mute'],['第3项','keep_music'],
+    ['第二个……算了，别关，小声点就好','volume_down'],['能把声音调小一点吗？','volume_down']]) {
+    assert.equal(playingMusicReply(text,'pending')?.action,expected,text);
+  }
+  for (const text of ['嗯，是第二个吗？','不是第二个','他说「第二个」','第二个还是第一个','第四个']) {
+    assert.equal(playingMusicReply(text,'pending'),null,text);
+  }
+  assert.equal(playingMusicReply('那就第二个吧','playing'),null);
+});
+
+test('音乐归因随分句更新，并保留明确的关声要求',()=>{
+  for (const text of ['音乐没问题，是公式让我分心','歌没影响我，是公式太绕','这首挺好，是题目让我走神']) {
+    assert.equal(playingMusicReply(text,'available'),null,text);
+  }
+  for (const text of ['公式本来就难，这首歌又让我更难集中','公式本来就绕，这段伴奏又让我跟丢了','之前音乐没问题，现在这首太吵']) {
+    assert.equal(playingMusicReply(text,'available')?.action,'ask_music',text);
+  }
+  assert.equal(playingMusicReply('音乐没问题，不过现在还是帮我关了吧','available')?.action,'mute');
+});
+
 test('云端仅在桌面允许且音乐播放时可请求澄清，不能选定操作',()=>{
   const request={phase:'running',activity:'break',canAskMusic:true,text:'耳边这段一直打断我的思路',recent:[]};
   const raw={action:'ask_music',reply:'我替你关了。'};

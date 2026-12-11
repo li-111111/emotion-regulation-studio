@@ -1,5 +1,5 @@
 import {ACTIVITIES, MEDIA} from './core.js';
-import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue, musicQuestion, playingMusicReply} from './dialogue.js';
+import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue, musicAttribution, musicQuestion, playingMusicReply} from './dialogue.js';
 
 const {opening, helpful:helpPrompt} = dialogueLines;
 
@@ -281,8 +281,9 @@ export function mountDialogue({api, settings, state, voice, command}) {
     let result = localDialogue(text, currentPhase(), state().record?.activity);
     const playback = state().musicPlayback;
     const answeringMusic = pendingMusic && playback != null && askedPlayback === playback && topicChange === null;
-    const canAskMusic = playback != null && playback !== askedPlayback && (requestedPreference ?? preference) !== 'listen' && topicChange === null;
-    let listenThisTurn = false;
+    const unrelatedMusic = playback != null && musicAttribution(text) === 'unrelated';
+    const canAskMusic = playback != null && playback !== askedPlayback && (requestedPreference ?? preference) !== 'listen' && topicChange === null && !unrelatedMusic;
+    let listenThisTurn = unrelatedMusic && (requestedPreference ?? preference) !== 'ideas';
     if (currentPhase() === 'running' && playback != null && topicChange === null) {
       const choice = playingMusicReply(text, answeringMusic ? 'pending' : canAskMusic ? 'available' : 'playing');
       if (choice && (!result || (answeringMusic && choice.action === 'keep_music' && result.action === 'stop'))) {
@@ -399,6 +400,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
   $('dialogue-demo').onclick = ()=>open(true);
   $('dialogue-close').onclick = close;
   $('dialogue-form').addEventListener('submit',submit);
+  $('volume').addEventListener('input',()=>{pendingMusic = false;});
   $('dialogue-read').onchange = ()=>{
     $('dialogue-replay').disabled = !$('dialogue-read').checked;
     if (!$('dialogue-read').checked) silence();

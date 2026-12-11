@@ -25,7 +25,34 @@ const trackMatchers = {
 const act = (action, fields = {}) => ({action, ...fields});
 const exampleOrQuote = /^(?:如果|假如|比如|例如|要是|假设|万一|他说|她说)|[“「『"'‘]/u;
 const preferences = ['open','listen','ideas'];
-export const musicQuestion = '要把音乐调轻一点，还是先关掉？照现在这样放着也可以。';
+const musicOptions = [
+  {label:'把音乐调轻一点', action:'volume_down'},
+  {label:'先关掉', action:'mute'},
+  {label:'照现在这样放着', action:'keep_music'}
+];
+export const musicQuestion = '你想' + new Intl.ListFormat('zh-CN',{type:'disjunction'}).format(musicOptions.map(option=>option.label)) + '？';
+
+const trackMention = /这首|这段(?:歌|音乐|旋律)|音乐|曲子|背景声|伴奏|旋律|节奏|歌声|这歌|歌(?:挺好|没影响)/u;
+const distraction = /分心|走神|太响|有点响|有点吵|太吵|听不清|(?:更|有点|有些)乱|静不下来|集中不了|没法集中|难以?集中|读不进|看不进|跟丢|有点打扰|打断.{0,5}思路|影响.{0,4}(?:思路|注意力)/u;
+
+export function musicAttribution(text) {
+  // 后补充的明确原因可修正前半句。只有音乐与困扰有联系时才主动询问。
+  const parts = normalize(text).split(/[,。;；！!]|(?=但是|可是|不过)/u).filter(Boolean);
+  if (!trackMention.test(text)) return null;
+  let assessment = null;
+  let justMentionedTrack = false, contrastAfterTrack = false;
+  for (const part of parts) {
+    const track = trackMention.test(part);
+    const contrast = justMentionedTrack && /^(?:可|但|听着|一放)/u.test(part);
+    if (track && /没(?:有)?问题|没(?:有)?影响|没关系|无关|不影响|不打扰|(?:不是|不怪)|(?:不会|没有|并不|没)(?:让我)?(?:分心|走神|更乱|影响)/u.test(part)) assessment = 'unrelated';
+    else if (track && distraction.test(part)) assessment = 'related';
+    else if (!track && /(?:是|因为).{1,20}(?:让我|使我|害我|太难|太绕)|.{1,20}(?:才让我|让我分心|让我走神)/u.test(part)) assessment = 'unrelated';
+    else if ((contrast || contrastAfterTrack) && distraction.test(part) && assessment !== 'unrelated') assessment = 'related';
+    contrastAfterTrack = contrast;
+    justMentionedTrack = track;
+  }
+  return assessment;
+}
 
 export function explicitTopicChange(text) {
   const phrase = normalize(text);
@@ -55,29 +82,37 @@ const politeQuestion = /^(?:能不能|能否|能|可不可以|可以)/u;
 // 只在桌面确认音乐正在播放时使用。识别回答时保留否定与条件，
 // “嗯”不能替用户从多个选项中选一个。
 export function playingMusicReply(text, context) {
-  const phrase = normalize(text);
-  if (exampleOrQuote.test(phrase) || /如果|假如|要不要|要是|假设|(?:他说|她说|室友说)|还是.{0,5}(?:关|调低)|或者/u.test(phrase)) return null;
+  let phrase = normalize(text);
+  if (exampleOrQuote.test(phrase) || /如果|假如|要不要|要是|假设|(?:他说|她说|室友说)|或者/u.test(phrase)) return null;
+  if (context === 'pending' && /算了[,。\s]/u.test(phrase)) phrase = phrase.split(/算了[,。\s]+/u).at(-1);
+  if (context === 'pending' && !/[?？]/u.test(text)) {
+    const ordinal = phrase.match(/^(?:那就|就|我选|选)?第([一二三123])(?:个|项|种)(?:吧|好了|就好)?$/u);
+    if (ordinal) {
+      const index = '一二三'.indexOf(ordinal[1]);
+      return act(musicOptions[index >= 0 ? index : Number(ordinal[1])-1].action);
+    }
+  }
+  if (/^(?:能不能|能|可以)(?:帮我)?(?:把)?(?:声音|音乐|音量)调(?:小|低|轻)(?:一?点)?(?:吗)?$/u.test(phrase)) return act('volume_down');
+  if (/还是.{0,5}(?:关|调低)/u.test(phrase) && !/[,。]\s*(?:不过|但)?(?:现在)?还是(?:帮我|先)*(?:关了|关掉)(?:吧)?$/u.test(phrase)) return null;
   const clauses = phrase.split(/[,。；;！!]/u).map(part=>part.trim()).filter(Boolean);
   const lower = /^(?:请|麻烦|帮我|把|先|再|那就|就)*(?:音乐|音量|声音)?(?:再)?(?:(?:调小|调低|调轻|小声|轻声|轻|小)(?:一?点(?:儿)?声?|些)|(?:调低|降低)音量)(?:吧|好[了啦]|就好|就行)?$/u;
-  const off = /^(?:那就|请|先|把)*(?:音乐|这首歌|声音)?(?:关掉|关了|关一下|停掉|暂停音乐)(?:吧|就好|好了)?$/u;
+  const off = /^(?:不过|但|现在|还是|那就|请|先|帮我|把)*(?:音乐|这首歌|声音)?(?:关掉|关了|关一下|停掉|暂停音乐)(?:吧|就好|好了)?$/u;
   const keep = /^(?:音乐|声音)?(?:先|就|还|继续)*(?:照旧|保持原样|照常放|这么放着|这样放着|继续放|放着|不用调|不用改|不用关|别关)(?:了|吧|就好|好了|就行)?$/u;
   // “别关，小声点”和“小声点，别关”都要求降低音量。较晚的明确选择可改口。
   const choices = clauses.map(part=>lower.test(part) ? 'volume_down' : off.test(part) ? 'mute' : keep.test(part) ? 'keep' : null);
-  if (choices.some(Boolean) && !/算了|没决定|还没想好|不确定|不是说|要不要|[?？]|吗/u.test(text)) {
+  if (choices.some(Boolean) && !/算了|没决定|还没想好|不确定|不是说|要不要|吗/u.test(phrase) && !/[?？]/u.test(text)) {
     const last = choices.findLastIndex(Boolean);
     if (choices[last] === 'keep' && choices[last-1] === 'volume_down' && /^(?:音乐)?(?:不用关|别关)/u.test(clauses[last])) return act('volume_down');
     if (choices[last] !== 'keep') {
-      if (context !== 'pending' && choices[last] === 'mute' && !/(?:音乐|这首歌|声音)/u.test(clauses[last])) return null;
+      if (context !== 'pending' && choices[last] === 'mute' && !trackMention.test(clauses[last]) && !/声音/u.test(clauses[last]) && !trackMention.test(clauses[last-1] ?? '')) return null;
       if (clauses.slice(last+1).some(part=>!/^(?:我想|我先|我在|我好|我只是|让我|想安静)/u.test(part))) return null;
       return act(choices[last]);
     }
     return act(choices.includes(null) ? 'keep_listening' : 'keep_music');
   }
   if (context === 'pending' && /^(?:嗯+|好[吧的啊呀]?|可以|行[吧啊]?|算了|不用了|都行|随便|不确定|还没想好)$/u.test(phrase)) return act('keep_music');
-  if (context !== 'available' || /(?:不是|不怪|无关|没关系|没有影响|不影响|不打扰|(?:不会|没有|并没|并不)(?:让我)?(?:分心|走神|更乱)|只是想说|只想吐槽|隔壁|楼上|楼下|外面|昨天听)/u.test(phrase)) return null;
-  const mentionsTrack = /这首|这段(?:歌|音乐|旋律)|音乐|曲子|背景声|伴奏|旋律|节奏|歌声/u.test(phrase);
-  const interference = /分心|走神|太响|有点响|有点吵|太吵|听不清|(?:更|有点|有些)乱|静不下来|集中不了|没法集中|难以集中|读不进|看不进|有点打扰|影响.{0,4}(?:思路|注意力)/u.test(phrase);
-  return mentionsTrack && interference ? act('ask_music') : null;
+  if (context !== 'available' || /只是想说|只想吐槽|隔壁|楼上|楼下|外面|昨天听/u.test(phrase)) return null;
+  return musicAttribution(phrase) === 'related' ? act('ask_music') : null;
 }
 
 function musicCommand(phrase, playingActivity) {
