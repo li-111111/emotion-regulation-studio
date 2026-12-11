@@ -65,8 +65,25 @@ export function explicitTopicChange(text) {
   return parts.filter(part=>!parksTopic(part)).join('，').slice(0,400);
 }
 
-export function dialoguePreference(text) {
-  const phrase = normalize(text);
+// 搁置旧话题的句子后面若还带着针对当前活动的指令（「这一步先不管了，帮我缩小一点」），
+// 应当执行指令而不是换话题：换话题会暂停正在进行的任务并丢掉这句指令。
+const TASK_ACTIONS = ['adjust','pause','resume','next','skip','finish','stop','volume_down','volume_up','replay'];
+const adjustHint = /缩小|改小|再小一点|小一点|简化|少说|太大|太难|太复杂|拆小|换个说法/u;
+export function taskInstruction(text, phase, activity) {
+  if (!text || phase !== 'running') return null;
+  const direct = localDialogue(text, phase, activity);
+  if (direct && TASK_ACTIONS.includes(direct.action)) return direct;
+  if (activity === 'task_split' && !/声音|音量|音乐/u.test(text) && adjustHint.test(text)) return act('adjust', {text});
+  return null;
+}
+export function topicChangeRequest(text, phase, activity) {
+  const parked = explicitTopicChange(text);
+  if (parked === null) return {topic:null, followUp:null};
+  const followUp = taskInstruction(parked, phase, activity);
+  return followUp ? {topic:null, followUp} : {topic:parked, followUp:null};
+}
+
+export function dialoguePreference(text) {  const phrase = normalize(text);
   if (exampleOrQuote.test(phrase)) return null;
   const parts = phrase.split(/[,。；;]/u).map(part=>part.trim()).reverse();
   for (const part of parts) {

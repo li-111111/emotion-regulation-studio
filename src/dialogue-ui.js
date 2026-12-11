@@ -1,5 +1,5 @@
 import {ACTIVITIES, MEDIA} from './core.js';
-import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, explicitTopicChange, localDialogue, musicAttribution, musicQuestion, playingMusicReply} from './dialogue.js';
+import {acceptsSuggestion, DEMO_CONTEXT, dialogueLines, dialoguePreference, dialogueResult, localDialogue, musicAttribution, musicQuestion, playingMusicReply, topicChangeRequest} from './dialogue.js';
 
 const {opening, helpful:helpPrompt} = dialogueLines;
 
@@ -109,7 +109,10 @@ export function mountDialogue({api, settings, state, voice, command}) {
     $('dialogue-demo-label').hidden = true;
     $('dialogue-topic').textContent = next ? '当前话题 · ' + next : '刚才的话题已搁置。';
     $('dialogue-topic').hidden = false;
-    if (state().record?.status === 'running' && state().record.activity === 'task_split') await command('pause');
+    if (state().record?.status === 'running' && state().record.activity === 'task_split') {
+      const step = state().record.plan.steps[state().record.index];
+      if (await command('pause')) $('dialogue-status').textContent = `已暂停「${step.title}」。想接着做时说「继续刚才的任务」。`;
+    }
   }
 
   async function choose(result, token) {
@@ -241,7 +244,7 @@ export function mountDialogue({api, settings, state, voice, command}) {
         if (token === revision && state().record?.status === 'running') stepReply(state().record);
         return;
       case 'adjust':
-        if (await command('adjust',text) && token === revision) stepReply(state().record);
+        if (await command('adjust',result.text ?? text) && token === revision) stepReply(state().record);
         return;
       case 'finish':
         await command('finish');
@@ -276,9 +279,9 @@ export function mountDialogue({api, settings, state, voice, command}) {
     if (event.isComposing) return;
     const text = input.value.trim();
     if (!text) return;
-    const topicChange = explicitTopicChange(text);
+    const {topic:topicChange, followUp} = topicChangeRequest(text, currentPhase(), state().record?.activity);
     const requestedPreference = dialoguePreference(topicChange ?? text);
-    let result = localDialogue(text, currentPhase(), state().record?.activity);
+    let result = localDialogue(text, currentPhase(), state().record?.activity) ?? followUp;
     const playback = state().musicPlayback;
     const answeringMusic = pendingMusic && playback != null && askedPlayback === playback && topicChange === null;
     const unrelatedMusic = playback != null && musicAttribution(text) === 'unrelated';

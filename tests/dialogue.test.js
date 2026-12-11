@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptsSuggestion, dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue, playingMusicReply} from '../src/dialogue.js';
+import {acceptsSuggestion, dialoguePreference, dialogueRequest, dialogueResult, explicitTopicChange, localDialogue, playingMusicReply, topicChangeRequest} from '../src/dialogue.js';
 
 test('播放中的澄清区分音量、关声、维持原样和继续倾诉',()=>{
   for (const text of ['这首挺好，可我现在看公式，脑子更乱了。','这段旋律让我分心']) {
@@ -110,6 +110,26 @@ test('显式搁置旧话题保留新话题和其中的否定，倾听偏好可�
   assert.equal(dialoguePreference('我主要是练完太累了，帮我想个办法'),'ideas');
   assert.equal(dialoguePreference('我该怎么办'),'ideas');
   assert.equal(localDialogue('回到刚才的实验报告','choose').taskHint,'报告');
+});
+
+test('搁置旧话题时带着当前活动指令，按指令执行而不是换话题并暂停任务',()=>{
+  // 换话题会暂停正在进行的任务，所以「先不管了 + 针对这一步的指令」必须优先当指令。
+  for (const text of ['这一步先不管了，帮我缩小一点','这一步先不管了，再小一点','这个先不管了，步骤还是太大了']) {
+    const request = topicChangeRequest(text,'running','task_split');
+    assert.equal(request.topic,null,text);
+    assert.equal(request.followUp?.action,'adjust',text);
+    if (request.followUp.text) assert.match(request.followUp.text,/小一点|太大/,text);
+  }
+  assert.equal(topicChangeRequest('这一步先不管了，跳过这一步','running','task_split').followUp?.action,'skip');
+  assert.equal(topicChangeRequest('先把报告放一边，暂停一下','running','task_split').followUp?.action,'pause');
+  // 纯换话题仍然生效；音乐点播与换话题一起说时保持原样（换话题 + 播放音乐）。
+  assert.equal(topicChangeRequest('实验报告先不管了，我感觉健身好累','running','task_split').topic,'我感觉健身好累');
+  const music = topicChangeRequest('实验报告先不管了，放首欢快的','running','task_split');
+  assert.equal(music.topic,'放首欢快的');
+  assert.equal(music.followUp,null);
+  // 没有正在进行的活动时不把普通话语当成指令。
+  assert.equal(topicChangeRequest('报告先不管了，帮我缩小一点','choose',null).topic,'帮我缩小一点');
+  assert.equal(topicChangeRequest('报告先不管了，帮我缩小一点','choose',null).followUp,null);
 });
 
 test('支持性回复独立于活动，换话题或只想聊时过滤模型提出的操作',()=>{

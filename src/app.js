@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id), api=window.desktop;
 let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
 let suggestedNeed = null, acceptedNeed = null;
 let recovery = null, textOnly = false, spokenVersion = null, voiceAttempt = 0;
-let transitioning = false, assessing = false, lastStepAction = {type:'', at:0}, lastAssessmentAt = 0;
+let transitioning = false, assessing = false, lastStepAction = {type:'', at:0};
 const repeated = (type, at) => type === lastStepAction.type && Date.now() - at < 600;
 let observation = null, adoptedObservation = false, observationRead = 0, pendingTaskAction = null;
 let dialogue;
@@ -518,13 +518,13 @@ function reset(){
   return Boolean(handoff);
 }
 async function saveAssessment({stay=false}={}){
-  if(assessing || Date.now()-lastAssessmentAt<600)return false;
+  // 重入闸门：连点两次会写两条自评事件，并把 30 分钟复测时间重算一遍。
+  if(assessing)return false;
   if (session?.record.endedAt == null || $('assessment').hidden) return false;
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');
   if($('followup').checked && data.settings.sessionOnlyRecordIds.includes(session.record.id))throw Error('这次活动仅在本次使用中可见，请取消稍后复测。');
-  // 重入闸门：连点两次会写两条自评事件，并把 30 分钟复测时间重算一遍。
-  assessing=true;lastAssessmentAt=Date.now();
+  assessing=true;
   try{
     session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
     const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}

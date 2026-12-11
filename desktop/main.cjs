@@ -1,6 +1,7 @@
 const {app, BrowserWindow, ipcMain, dialog, safeStorage} = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const {resolveGatewayUrl} = require('./gateway-url.cjs');
 if (process.env.STUDIO_TEST_DATA) app.setPath('userData', path.resolve(process.env.STUDIO_TEST_DATA));
 let state, window, pending = new Map(), queue = Promise.resolve();
 const voiceModes = ['local','gateway','system'];
@@ -28,21 +29,27 @@ function persist() {
   const payload = JSON.stringify({...state, records, memories});
   queue = queue.catch(()=>{}).then(async () => {
     await fs.mkdir(path.dirname(dataPath()), {recursive: true});
-    await fs.writeFile(dataPath()+'.tmp', payload, {mode: 0o600});
-    await fs.rename(dataPath()+'.tmp', dataPath());
+    // 临时文件名带进程号和时间戳：另一个实例或上一轮残留都不会与本进程共用同一个文件。
+    const temp = `${dataPath()}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      await fs.writeFile(temp, payload, {mode: 0o600});
+      await fs.rename(temp, dataPath());
+    } catch (error) {
+      await fs.rm(temp, {force: true}).catch(()=>{});
+      throw error;
+    }
   }); return queue;
 }
 async function remote(route, payload, scope = route) {
   if (!state.settings.cloud) throw Error('请先在设置中允许云端处理');
-  const url = new URL(state.settings.gateway);
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw Error('远程网关必须使用 HTTPS');
+  const target = resolveGatewayUrl(state.settings.gateway, route);
   const controller = new AbortController(); pending.set(controller, scope);
   const timeout = setTimeout(()=>controller.abort(new Error('网关响应超时')), 45000);
   try {
     const token = state.settings.token ? safeStorage.decryptString(Buffer.from(state.settings.token, 'base64')) : '';
     let response;
     try {
-      response = await fetch(new URL(route, url), {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})}, body: JSON.stringify(payload), signal: controller.signal});
+      response = await fetch(target, {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})}, body: JSON.stringify(payload), signal: controller.signal, redirect: 'error'});
     } catch (error) {
       if (controller.signal.aborted) throw controller.signal.reason;
       throw Error('无法连接规划网关，请检查网关是否运行及网络连接', {cause:error});
@@ -98,16 +105,63 @@ async function speech(payload, scope) {
   }
 }
 
-app.whenReady().then(async () => {
-  state = defaults();
+// 读不出档案时先另存备份再以空档案启动：否则损坏的文件会让应用再也打不开。
+class StartupAbort extends Error {}
+let startupNotice = null;
+async function backupUnreadable(reason) {
+  const backup = `${dataPath()}.broken-${Date.now()}`;
   try {
-    const saved = JSON.parse(await fs.readFile(dataPath(), 'utf8'));
-    state = {...state, ...saved, settings:{...state.settings, ...saved.settings}};
-    if (!voiceModes.includes(state.settings.voiceMode)) state.settings.voiceMode = 'local';
+    await fs.rename(dataPath(), backup);
+  } catch {
+    dialog.showErrorBox('记录读取失败',
+      `无法读取 ${dataPath()}（${reason}）。\n也无法备份该文件，应用将退出。请先手动备份，再删除或改名后重新启动。`);
+    throw new StartupAbort('记录文件无法读取');
   }
-  catch (e) { if (e.code !== 'ENOENT') dialog.showErrorBox('记录读取失败', '原文件已保留。请先备份用户目录中的 studio.json。应用将退出，避免覆盖。'); if (e.code !== 'ENOENT') return app.quit(); }
+  startupNotice = {type: 'warning', title: '记录读取失败',
+    message: '原记录文件无法读取，已另存备份。',
+    detail: `备份文件：${backup}\n应用将以空档案启动，之后的保存不会覆盖这份备份。`,
+    buttons: ['知道了']};
+}
+async function loadState() {
+  state = defaults();
+  let text;
+  try {
+    text = await fs.readFile(dataPath(), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    await backupUnreadable('读取失败');
+    return;
+  }
+  let saved;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    await backupUnreadable('不是有效的 JSON');
+    return;
+  }
+  const wrongRecords = saved?.records != null && !Array.isArray(saved.records);
+  const wrongMemories = saved?.memories != null && !Array.isArray(saved.memories);
+  if (!saved || typeof saved !== 'object' || wrongRecords || wrongMemories) {
+    await backupUnreadable('结构不是本应用的档案');
+    return;
+  }
+  const settings = saved.settings && typeof saved.settings === 'object' ? saved.settings : {};
+  state = {...state, records: saved.records ?? [], memories: saved.memories ?? [], settings: {...state.settings, ...settings}};
+  if (!voiceModes.includes(state.settings.voiceMode)) state.settings.voiceMode = 'local';
+}
+
+async function start() {
+  await loadState();
   // 未结束活动恢复为中止，不自动播放或把关闭应用视为完成。
-  for (const r of state.records) if (['ready','running'].includes(r.status)) { delete r.suspendedAt; r.status='cancelled'; r.endedAt=new Date().toISOString(); r.version++; r.events.push({at:r.endedAt,type:'interrupted_by_exit'}); }
+  for (const r of state.records) {
+    if (!r || typeof r !== 'object') continue;
+    if (!Array.isArray(r.events)) r.events = [];
+    if (['ready','running'].includes(r.status)) {
+      delete r.suspendedAt; r.status='cancelled'; r.endedAt=new Date().toISOString();
+      r.version = (Number.isInteger(r.version) ? r.version : 0) + 1;
+      r.events.push({at:r.endedAt,type:'interrupted_by_exit'});
+    }
+  }
   ipcMain.handle('load', () => visible());
   ipcMain.handle('save', async (_, data) => {
     if (!Array.isArray(data.records) || !Array.isArray(data.memories) || JSON.stringify(data).length > 5000000) throw Error('记录格式或大小不合法');
@@ -144,5 +198,23 @@ app.whenReady().then(async () => {
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate', e=>e.preventDefault());
   await window.loadFile(path.join(__dirname,'../src/index.html'));
-});
+  // 备份提示放在窗口之后，避免在界面出现前阻塞启动。
+  if (startupNotice) { dialog.showMessageBox(window, startupNotice).catch(()=>{}); startupNotice = null; }
+}
+
+// 单实例：两个进程各持一份内存态、共用同一个 studio.json，后保存的会静默覆盖先前的记录。
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (!window) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+  app.whenReady().then(start).catch(error => {
+    if (!(error instanceof StartupAbort)) dialog.showErrorBox('应用启动失败', `${error?.message ?? error}`);
+    app.quit();
+  });
+} else {
+  app.quit();
+}
 app.on('window-all-closed', () => { cancelRequests(); app.quit(); });
