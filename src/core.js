@@ -39,19 +39,30 @@ export function validatePlan(raw, activity) {
   return {activity, reason: raw.reason, mediaId,
     steps: raw.steps.map(s => ({title: s.title, text: s.text}))};
 }
+const SMALLER_STEP = {title: '只找到一个入口', text: '挑一个最能推进目标的子问题，先确认需要什么信息或做哪项决定。'};
+const FIRST_STEP = {title: '确认一个具体卡点', text: '用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。'};
+const REMAINING_STEP = {title: '确认还剩什么', text: '记下一件还没解决的事。如果已经做到想做的部分，可以在这里结束。'};
+const FOLLOWING_STEPS = [
+  {title: '做一个可以检查的小动作', text: '选一个能直接推进这个卡点的动作。可以先核对一个关键信息，或写下你需要做的一个决定。'},
+  {title: '看看下一步', text: '记录刚才做到了什么。你可以继续，也可以在这里结束，之后再处理剩下的部分。'}
+];
 export function localPlan(context, feedback = '', currentPlan = null, currentStep = 0) {
   const {activity, situation} = context;
+  const smaller = /太大|小一点|缩小/.test(feedback);
+  const start = Number.isInteger(currentStep) && currentStep > 0 ? currentStep : 0;
   let steps;
   if (activity === 'task_split') {
-    const smaller = /太大|小一点|缩小/.test(feedback);
-    steps = [{title: smaller ? '只找到一个入口' : '确认一个具体卡点', text: smaller
-      ? '挑一个最能推进目标的子问题，先确认需要什么信息或做哪项决定。'
-      : '用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。'},
-    {title: '做一个可以检查的小动作', text: '选一个能直接推进这个卡点的动作。可以先核对一个关键信息，或写下你需要做的一个决定。'},
-    {title: '看看下一步', text: '记录刚才做到了什么。你可以继续，也可以在这里结束，之后再处理剩下的部分。'}];
     if (currentPlan && /已经做过|已经完成/.test(feedback)) {
-      const later = currentPlan.steps.slice(currentStep + 1);
-      steps = later.length ? later : [{title: '确认还剩什么', text: '记下一件还没解决的事。如果已经做到想做的部分，可以在这里结束。'}];
+      const later = currentPlan.steps.slice(start + 1);
+      steps = later.length ? later : [{...REMAINING_STEP}];
+    } else if (currentPlan) {
+      // 修订只返回当前及之后的步骤：前面的进度由 Session.revise 原样保留，
+      // 否则"太大/少说"改写过第 0 步后会与已处理文本不同，被当成新步骤塞回计划。
+      steps = currentPlan.steps.slice(start).map(({title, text}) => ({title, text}));
+      if (!steps.length) steps = [{...REMAINING_STEP}];
+      if (smaller) steps[0] = {...SMALLER_STEP};
+    } else {
+      steps = [smaller ? {...SMALLER_STEP} : {...FIRST_STEP}, ...FOLLOWING_STEPS.map(step => ({...step}))];
     }
   } else if (activity === 'grounding') {
     steps = guidance.map(({title,text}) => ({title,text}));

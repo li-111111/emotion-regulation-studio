@@ -44,7 +44,8 @@ try{
   await expect(page.locator('#progress-list')).toContainText('已跳过 · 做一个可以检查的小动作');
   await expect(page.locator('#progress-list [aria-current="step"]')).toHaveText('当前步骤 · 只找到一个入口');
   await page.screenshot({path:path.join(dir,'task-progress.png'),fullPage:true});
-  await page.locator('#next').click();await page.locator('#finish').click();
+  // 最后一步缩小后仍是最后一步：完成后活动直接结束并进入复测，无需再点「结束并复测」。
+  await page.locator('#next').click();
   await page.locator('#post').selectOption('0');await page.locator('#helpfulness').selectOption('helpful');await page.locator('#followup').check();
   await expect(page.locator('#goal-question')).toContainText('开始下一小步');
   await page.locator('#goal-result').selectOption('some');

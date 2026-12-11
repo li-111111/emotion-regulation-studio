@@ -11,6 +11,8 @@ const $=id=>document.getElementById(id), api=window.desktop;
 let data=await api.load(), selected='task_split', session=null, request=0, busy=false, startedAt=0, savedElapsed=0, previousActivity=null;
 let suggestedNeed = null, acceptedNeed = null;
 let recovery = null, textOnly = false, spokenVersion = null, voiceAttempt = 0;
+let transitioning = false, assessing = false, lastStepAction = {type:'', at:0}, lastAssessmentAt = 0;
+const repeated = (type, at) => type === lastStepAction.type && Date.now() - at < 600;
 let observation = null, adoptedObservation = false, observationRead = 0, pendingTaskAction = null;
 let dialogue;
 const pausedTasks = [];
@@ -362,7 +364,18 @@ async function end(status,reason,{review=true}={}){
 on('stop','click',()=>end('cancelled','user_stop'));
 on('uncomfortable','click',()=>end('cancelled','uncomfortable'));
 on('finish','click',()=>end('completed','user_finished'));
-async function advance(completed){elapsed();invalidate();session.next(completed);if(session.record.status==='completed'){await end('completed','steps_finished');}else{renderSession();await save();}}
+async function advance(completed){
+  // 重入闸门：连点同一个按钮会把用户还没看到的步骤记成「已完成」；
+  // 只看异步标志不够（保存很快），所以同一动作 600ms 内不重复生效。
+  const type = completed ? 'complete' : 'skip';
+  if(transitioning || repeated(type, lastStepAction.at) || session?.record.status!=='running')return;
+  lastStepAction = {type, at: Date.now()}; transitioning=true; const current=session;
+  try{
+    elapsed();invalidate();current.next(completed);
+    if(current.record.status==='completed'){await end('completed','steps_finished');}
+    else{renderSession();await save();}
+  }finally{transitioning=false;if(session?.record.status==='running')renderSession();}
+}
 on('next','click',()=>advance(true));on('skip','click',()=>advance(false));
 async function adjust(feedback, forceLocal=false, retry=false){
   if(!session || session.record.status!=='running' || !feedback.trim())return;
@@ -505,23 +518,32 @@ function reset(){
   return Boolean(handoff);
 }
 async function saveAssessment({stay=false}={}){
+  if(assessing || Date.now()-lastAssessmentAt<600)return false;
   if (session?.record.endedAt == null || $('assessment').hidden) return false;
   if(!$('post').value || !$('helpfulness').value)throw Error('请填写自评与帮助程度');
   if($('followup').checked && !data.settings.persist)throw Error('稍后复测需要先在设置中允许本地保存');
   if($('followup').checked && data.settings.sessionOnlyRecordIds.includes(session.record.id))throw Error('这次活动仅在本次使用中可见，请取消稍后复测。');
-  session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
-  const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}
-  await save();const handoff=reset();
-  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');if(!stay)show(handoff?'home':'history');
-  return true;
+  // 重入闸门：连点两次会写两条自评事件，并把 30 分钟复测时间重算一遍。
+  assessing=true;lastAssessmentAt=Date.now();
+  try{
+    session.assess(Number($('post').value),$('helpfulness').value,$('followup').checked?30:0,$('goal-result').value);
+    const note=$('note').value.trim();if(note){data.memories.push({id:crypto.randomUUID(),activity:session.record.activity,recordId:session.record.id,sceneId:session.record.context.sceneId,date:new Date().toISOString(),text:note,confirmed:false,source:session.record.events.some(e=>e.type==='memory_candidate_generated')?'ai_assisted_user_review':'user'});$('note').value='';}
+    await save();const handoff=reset();
+    notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':note?'本次反馈已记录。偏好候选可以在「我的偏好」里确认。':'本次反馈已记录。');if(!stay)show(handoff?'home':'history');
+    return true;
+  }finally{assessing=false;}
 }
 on('save-assessment','click',()=>saveAssessment());
 async function skipAssessment(post=null){
+  if(assessing)return false;
   if (session?.record.endedAt == null || $('assessment').hidden) return false;
-  if (post != null) session.record.post=rating(post);
-  session.event('assessment_skipped');await save();const handoff=reset();
-  notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':post == null?'已保留活动记录，后自评为空。':'已保留你给出的分数，其余复测已跳过。');
-  return true;
+  assessing=true;
+  try{
+    if (post != null) session.record.post=rating(post);
+    session.event('assessment_skipped');await save();const handoff=reset();
+    notice(handoff?'已带入你确认的小行动。你可以修改，再准备任务拆解计划。':post == null?'已保留活动记录，后自评为空。':'已保留你给出的分数，其余复测已跳过。');
+    return true;
+  }finally{assessing=false;}
 }
 on('skip-assessment','click',()=>skipAssessment());
 on('retry-save','click',save);on('export','click',async()=>{if(await api.export())notice('记录已导出，不包含访问令牌。');});

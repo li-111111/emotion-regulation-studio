@@ -68,6 +68,33 @@ test('任务修订保留完成和跳过的步骤，并排除模型重复提出�
   assert.deepEqual(session.record.stepOutcomes,['completed','skipped','completed']);
 });
 
+test('本地修订只返回当前及之后的步骤，不重复也不回退已处理步骤', () => {
+  const original = localPlan(context);
+  const session = new Session(context, original);
+  session.start();session.next(true);
+  const revised = localPlan(context, '请少说一点', session.record.plan, session.record.index);
+  assert.deepEqual(revised.steps.map(step => step.title), original.steps.slice(1).map(step => step.title));
+  assert.equal(session.revise(revised, session.token(), 'local-1'), true);
+  assert.equal(session.record.index, 1);
+  assert.equal(session.record.plan.steps.length, 3);
+  assert.deepEqual(session.record.stepOutcomes, ['completed']);
+  assert.equal(session.record.plan.steps[0].title, original.steps[0].title);
+  assert.equal(session.record.plan.steps[1].title, original.steps[1].title);
+});
+
+test('最后一步请求缩小只替换当前步骤，计划不会变长', () => {
+  const original = localPlan(context);
+  const session = new Session(context, original);
+  session.start();session.next(true);session.next(false);
+  const revised = localPlan(context, '这一步太大', session.record.plan, session.record.index);
+  assert.equal(revised.steps.length, 1);
+  assert.equal(session.revise(revised, session.token(), 'local-2'), true);
+  assert.equal(session.record.index, 2);
+  assert.equal(session.record.plan.steps.length, 3);
+  assert.deepEqual(session.record.stepOutcomes, ['completed', 'skipped']);
+  assert.equal(session.record.plan.steps[2].title, '只找到一个入口');
+});
+
 test('即时和稍后目标反馈独立保存，缺失或旧记录不会生成目标成绩', () => {
   const s = new Session({...context,goalId:'start_task'},localPlan(context));
   s.start();s.finish('completed');
