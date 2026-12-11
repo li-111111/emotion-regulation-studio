@@ -139,9 +139,14 @@ async function loadState() {
     await backupUnreadable('不是有效的 JSON');
     return;
   }
-  const wrongRecords = saved?.records != null && !Array.isArray(saved.records);
-  const wrongMemories = saved?.memories != null && !Array.isArray(saved.memories);
-  if (!saved || typeof saved !== 'object' || wrongRecords || wrongMemories) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    await backupUnreadable('结构不是本应用的档案');
+    return;
+  }
+  // 字段存在但不是数组（包括 null、对象）同样视为损坏：先备份，避免之后保存直接覆盖原文件。
+  const wrongRecords = 'records' in saved && !Array.isArray(saved.records);
+  const wrongMemories = 'memories' in saved && !Array.isArray(saved.memories);
+  if (wrongRecords || wrongMemories) {
     await backupUnreadable('结构不是本应用的档案');
     return;
   }
