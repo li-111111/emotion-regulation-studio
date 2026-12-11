@@ -1,0 +1,1573 @@
+{
+  "startedAt": "2026-12-11T06:14:34.112Z",
+  "commit": "52e9c51fd5e46e3a45f16a597c68363914e4036f",
+  "target": "缓一步.exe",
+  "node": "v24.21.0",
+  "modes": [
+    "offline",
+    "mock",
+    "repeat"
+  ],
+  "planned": 51,
+  "finishedAt": "2026-12-11T06:15:20.204Z",
+  "passed": 51,
+  "results": [
+    {
+      "mode": "offline",
+      "name": "考前压力，点播和控制",
+      "planned": 8,
+      "steps": [
+        {
+          "text": "数学快考试了，作业还没写完",
+          "want": "idle",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。我先听听，是什么让你觉得为难？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "来点音乐听一听",
+          "want": "piano",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "换成爵士",
+          "want": "bossa",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "bossa-antigua.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，换成轻摇律动。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "bossa",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "小声一点",
+          "want": "bossa",
+          "quieter": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "bossa-antigua.ogg"
+            ],
+            "volume": 10,
+            "visible": true,
+            "review": false,
+            "reply": "音量已调整。",
+            "status": "",
+            "timer": "02:59",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "bossa",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "关音乐",
+          "want": "quiet",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 10,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "02:59",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:58"
+          }
+        },
+        {
+          "text": "放首欢快的",
+          "want": "carefree",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "carefree.ogg"
+            ],
+            "volume": 10,
+            "visible": true,
+            "review": false,
+            "reply": "好，换成欢快弹拨。",
+            "status": "",
+            "timer": "02:58",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played",
+                "media_stopped",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "结束并复测",
+          "want": "review",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 10,
+            "visible": false,
+            "review": true,
+            "reply": "这轮到这里。现在的困扰程度是零到十分中的几分？也可以说跳过。",
+            "status": "",
+            "timer": "02:58",
+            "record": {
+              "activity": "break",
+              "status": "completed",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played",
+                "media_stopped",
+                "media_played",
+                "completed"
+              ]
+            }
+          }
+        },
+        {
+          "text": "跳过",
+          "want": "skipped",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 10,
+            "visible": false,
+            "review": false,
+            "reply": "好，先到这里。",
+            "status": "",
+            "timer": "02:58",
+            "record": {
+              "activity": "break",
+              "status": "completed",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played",
+                "media_stopped",
+                "media_played",
+                "completed",
+                "assessment_skipped"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "复述、假设、犹豫与否定",
+      "planned": 6,
+      "steps": [
+        {
+          "text": "如果我说来点音乐，会马上播吗？",
+          "want": "idle",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。我先听听，是什么让你觉得为难？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "老师说「放首欢快的」",
+          "want": "idle",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。我先听听，是什么让你觉得为难？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "我还没决定听音乐还是继续复习",
+          "want": "idle",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。我先听听，是什么让你觉得为难？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "我不想听音乐",
+          "want": "idle",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。我先听听，是什么让你觉得为难？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "放一首舒缓的钢琴曲",
+          "want": "piano",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "停一下",
+          "want": "stop",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "已停止。需要时可以继续输入，或回到手动操作。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "cancelled",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "cancelled",
+                "assessment_skipped"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "日常口语直接点播",
+      "planned": 1,
+      "steps": [
+        {
+          "text": "帮我放首轻音乐吧",
+          "want": "music",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "带情境的点播",
+      "planned": 1,
+      "steps": [
+        {
+          "text": "作业写得有点烦，给我放点音乐吧",
+          "want": "music",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "礼貌点播",
+      "planned": 1,
+      "steps": [
+        {
+          "text": "能给我放点音乐吗？",
+          "want": "music",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "明确风格与转写",
+      "planned": 3,
+      "steps": [
+        {
+          "text": "来电音乐听听",
+          "want": "piano",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "换一首梦幻的",
+          "want": "dream",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "dream-culture.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，换成梦幻慢拍。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "dream",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "换成吉他",
+          "want": "guitar",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "windswept.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，换成温柔弦乐。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "guitar",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_played",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "用户礼貌要求停播",
+      "planned": 2,
+      "steps": [
+        {
+          "text": "来点音乐",
+          "want": "piano",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "把音乐关了吧",
+          "want": "quiet",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:59"
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "复测时主动提出点播",
+      "planned": 3,
+      "steps": [
+        {
+          "text": "注意力练习",
+          "want": "grounding",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "咱们先歇一小会儿吧。你手边，有没有一样看着挺顺眼的东西？看看它的颜色。好，咱们在这儿停一会儿。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started"
+              ]
+            }
+          }
+        },
+        {
+          "text": "结束并复测",
+          "want": "review",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": true,
+            "reply": "这轮到这里。现在的困扰程度是零到十分中的几分？也可以说跳过。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "completed",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "completed"
+              ]
+            }
+          }
+        },
+        {
+          "text": "我不想打分，来点音乐听听",
+          "want": "music",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "任务暂停后恢复原步骤",
+      "planned": 5,
+      "steps": [
+        {
+          "text": "任务拆解",
+          "want": "task_split",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "用一句话写下最先卡住的地方。选一个你现在能检查的小问题，先不解决全部。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "task_split",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started"
+              ]
+            }
+          }
+        },
+        {
+          "text": "我完成了这一步",
+          "want": "task_split",
+          "index": 1,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "选一个能直接推进这个卡点的动作。可以先核对一个关键信息，或写下你需要做的一个决定。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "task_split",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 1,
+              "events": [
+                "plan_created",
+                "started",
+                "step_completed_by_user"
+              ]
+            }
+          }
+        },
+        {
+          "text": "放首欢快的",
+          "want": "carefree",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "carefree.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿欢快弹拨。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "继续刚才的任务",
+          "want": "task_split",
+          "index": 1,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "接着刚才这一步。选一个能直接推进这个卡点的动作。可以先核对一个关键信息，或写下你需要做的一个决定。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "task_split",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 1,
+              "events": [
+                "plan_created",
+                "started",
+                "step_completed_by_user",
+                "paused_for_activity",
+                "resumed_by_user"
+              ]
+            }
+          }
+        },
+        {
+          "text": "停一下",
+          "want": "stop",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "已停止。需要时可以继续输入，或回到手动操作。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "cancelled",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "cancelled",
+                "assessment_skipped"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "新话题带明确点播",
+      "planned": 1,
+      "steps": [
+        {
+          "text": "实验报告先不管了，放首欢快的",
+          "want": "carefree",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "carefree.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿欢快弹拨。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "offline",
+      "name": "零分是有效的活动后自评",
+      "planned": 5,
+      "steps": [
+        {
+          "text": "注意力练习",
+          "want": "grounding",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "咱们先歇一小会儿吧。你手边，有没有一样看着挺顺眼的东西？看看它的颜色。好，咱们在这儿停一会儿。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started"
+              ]
+            }
+          }
+        },
+        {
+          "text": "结束并复测",
+          "want": "review",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": true,
+            "reply": "这轮到这里。现在的困扰程度是零到十分中的几分？也可以说跳过。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "completed",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "completed"
+              ]
+            }
+          }
+        },
+        {
+          "text": "零分",
+          "want": "review",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": true,
+            "reply": "这次有帮助、没什么变化，还是更不舒服？还不确定也可以。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "completed",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "completed"
+              ]
+            }
+          }
+        },
+        {
+          "text": "有帮助",
+          "want": "review",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": true,
+            "reply": "和引导前相比，现在更容易把注意力放回眼前了吗？ 可以说「明显有改善」「有一点改善」「没有变化」，也可以说跳过。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "completed",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "completed"
+              ]
+            }
+          }
+        },
+        {
+          "text": "有一点改善",
+          "want": "assessed",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "本次反馈已记录。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "grounding",
+              "status": "completed",
+              "media": "quiet",
+              "pre": null,
+              "post": 0,
+              "goal": "some",
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "completed",
+                "assessment"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "mock",
+      "name": "提议后同意",
+      "planned": 2,
+      "steps": [
+        {
+          "text": "我想歇一会儿，你有什么提议",
+          "want": "offer",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "可以试试温柔弦乐。你想现在开始吗？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "可以",
+          "want": "guitar",
+          "direct": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "windswept.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿温柔弦乐。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "guitar",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "mock",
+      "name": "提议后口语同意",
+      "planned": 2,
+      "steps": [
+        {
+          "text": "我想歇一会儿，你有什么提议",
+          "want": "offer",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "可以试试温柔弦乐。你想现在开始吗？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "可以啊，就听这个吧",
+          "want": "guitar",
+          "direct": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "windswept.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿温柔弦乐。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "guitar",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "mock",
+      "name": "拒绝后旧提议失效",
+      "planned": 3,
+      "steps": [
+        {
+          "text": "我想歇一会儿，你有什么提议",
+          "want": "offer",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "可以试试温柔弦乐。你想现在开始吗？",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "我不想听音乐，只想聊聊",
+          "want": "idle",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "可以",
+          "want": "idle",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "你可以慢慢说。",
+            "status": "",
+            "timer": "00:00",
+            "record": null
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "mock",
+      "name": "等待旧回复时插入点播",
+      "planned": 2,
+      "steps": [
+        {
+          "text": "我还没想好怎么开口",
+          "want": "pending",
+          "ok": true,
+          "calls": 1,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": false,
+            "review": false,
+            "reply": "",
+            "status": "正在理解你的回复…",
+            "timer": "00:00",
+            "record": null
+          }
+        },
+        {
+          "text": "来点音乐听一听",
+          "want": "piano",
+          "direct": true,
+          "late": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "meditation-impromptu-02.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿舒缓钢琴。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "piano",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "repeat",
+      "name": "停播复核一",
+      "planned": 3,
+      "steps": [
+        {
+          "text": "放首欢快的",
+          "want": "carefree",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "carefree.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿欢快弹拨。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "carefree",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "把音乐关了吧",
+          "want": "quiet",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:59"
+          }
+        },
+        {
+          "text": "关音乐",
+          "want": "quiet",
+          "direct": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "02:59",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_stopped",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:58"
+          }
+        }
+      ],
+      "ok": true
+    },
+    {
+      "mode": "repeat",
+      "name": "停播复核二",
+      "planned": 3,
+      "steps": [
+        {
+          "text": "换成爵士",
+          "want": "bossa",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [
+              "bossa-antigua.ogg"
+            ],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "好，先听一会儿轻摇律动。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "bossa",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played"
+              ]
+            }
+          }
+        },
+        {
+          "text": "把音乐关了吧",
+          "want": "quiet",
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "03:00",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:59"
+          }
+        },
+        {
+          "text": "关音乐",
+          "want": "quiet",
+          "direct": true,
+          "ok": true,
+          "calls": 0,
+          "actual": {
+            "playing": [],
+            "volume": 15,
+            "visible": true,
+            "review": false,
+            "reply": "音乐已关闭，休息计时继续。",
+            "status": "",
+            "timer": "02:59",
+            "record": {
+              "activity": "break",
+              "status": "running",
+              "media": "quiet",
+              "pre": null,
+              "post": null,
+              "goal": null,
+              "index": 0,
+              "events": [
+                "plan_created",
+                "started",
+                "media_played",
+                "media_stopped",
+                "media_stopped"
+              ]
+            },
+            "timerAfter": "02:58"
+          }
+        }
+      ],
+      "ok": true
+    }
+  ]
+}
